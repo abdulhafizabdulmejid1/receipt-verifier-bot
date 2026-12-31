@@ -13,14 +13,6 @@ from connectors.registry import ConnectorRegistry
 
 logger = logging.getLogger(__name__)
 
-# Public frontend parameters from BoA's own slip web app (cs.bankofabyssinia.com/slip/assets/index-*.js).
-# SECURITY: Public key means anyone can mint a QR payload; decrypted data is ONLY used
-# to look up the receipt live at BoA — NEVER trusted as proof of payment!
-_BOA_QR_PASSWORD = b"ELqVy2g4pGWLUIKSa+1ijwpPy6eDxBFBLBPrJ24v/IA="
-_BOA_QR_SALT = b"salt"
-_BOA_QR_IV = b"1234567890123456"
-_BOA_QR_ITERATIONS = 10_000
-
 
 @dataclass
 class ExtractedReceiptInput:
@@ -123,54 +115,6 @@ def parse_telebirr_qr(payload: str) -> str | None:
     return ref if re.fullmatch(r"[A-Z0-9]{10}", ref) else None
 
 
-def parse_boa_qr(payload: str) -> tuple[str, dict[str, str]] | None:
-    """Decrypt BoA's AES-256-CBC receipt QR code to extract (ref, account_last5 extras).
-
-    NEVER verified on its own — caller MUST pass to live BoAConnector.verify().
-    """
-    raw = (payload or "").strip()
-    if len(raw) < 24 or len(raw) > 2048:
-        return None
-    try:
-        ciphertext = base64.b64decode(raw, validate=True)
-        if not ciphertext or len(ciphertext) % 16 != 0:
-            return None
-        from cryptography.hazmat.primitives import hashes, padding
-        from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-        from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-
-        kdf = PBKDF2HMAC(
-            algorithm=hashes.SHA1(),
-            length=32,
-            salt=_BOA_QR_SALT,
-            iterations=_BOA_QR_ITERATIONS,
-        )
-        key = kdf.derive(_BOA_QR_PASSWORD)
-        cipher = Cipher(algorithms.AES(key), modes.CBC(_BOA_QR_IV))
-        decryptor = cipher.decryptor()
-        padded = decryptor.update(ciphertext) + decryptor.finalize()
-        unpadder = padding.PKCS7(128).unpadder()
-        plaintext = (unpadder.update(padded) + unpadder.finalize()).decode("utf-8", errors="strict")
-    except Exception:
-        return None
-
-    parts = [p.strip() for p in plaintext.split(",")]
-    if len(parts) < 7:
-        return None
-    sender_acct, _, _, ref, _, receiver_acct, _ = parts[:7]
-    ref_clean = ref.upper()
-    if not re.fullmatch(r"[A-Z0-9_-]{8,40}", ref_clean):
-        return None
-    extra: dict[str, str] = {}
-    rec_d = re.sub(r"\D", "", receiver_acct)[-5:]
-    snd_d = re.sub(r"\D", "", sender_acct)[-5:]
-    if len(rec_d) == 5:
-        extra["account_last5"] = rec_d
-    if len(snd_d) == 5 and snd_d != rec_d:
-        extra["alt_account_last5"] = snd_d
-    return ref_clean, extra
-
-
 def decode_qr_texts(image_bytes: bytes) -> list[str]:
     """Decode QR/barcode strings from screenshot image bytes using zxing-cpp + Pillow."""
     from PIL import Image, ImageOps
@@ -230,25 +174,18 @@ def _match_text_against_registry(
     registry: ConnectorRegistry,
     selected_provider: str | None = None,
 ) -> tuple[ReceiptConnector, str, dict[str, str]] | None:
-    # 1. Special binary/encoded QR formats (Telebirr EMVCo TLV, BoA AES-256-CBC)
+    # 1. Telebirr in-app EMVCo Base64 TLV QR payload (with CRC-16 check)
     tb_ref = parse_telebirr_qr(text)
     if tb_ref:
         conn = registry.get("telebirr")
         if conn is not None:
             return conn, tb_ref, {}
 
-    boa_qr = parse_boa_qr(text)
-    if boa_qr:
-        conn = registry.get("boa")
-        if conn is not None:
-            return conn, boa_qr[0], boa_qr[1]
-
-    # 2. Try direct auto-detect on whole QR/text string (best for official receipt URLs).
+    # 2. Direct receipt URL or reference
     detected = registry.auto_detect(text)
     if detected is not None:
         return detected
 
-    # 3. If user already picked a provider, try extracting from that connector.
     if selected_provider and selected_provider != "auto":
         conn = registry.get(selected_provider)
         if conn is not None:
@@ -256,7 +193,7 @@ def _match_text_against_registry(
             if extracted is not None:
                 return conn, extracted[0], extracted[1]
 
-    # 4. For OCR text blobs, scan tokens for any valid ref or URL.
+    # 3. Scan OCR tokens for a Telebirr reference/URL
     for token in text.split():
         cleaned = token.strip(".,;:()[]<>\"'")
         if len(cleaned) < 6:
@@ -273,7 +210,7 @@ def extract_reference_from_image(
     *,
     selected_provider: str | None = None,
 ) -> ExtractedReceiptInput | None:
-    """Extract ONLY the transaction URL/reference (+ lookup suffix from QR) from a screenshot.
+    """Extract ONLY the Telebirr URL/reference from a receipt screenshot.
 
     SECURITY: Never trusts amounts, names, or statuses drawn in the screenshot or QR.
     Callers MUST pass the extracted reference to live VerificationService.verify_for_user().

@@ -49,15 +49,7 @@ class ConnectorRegistry:
 
     def all(self) -> list[ReceiptConnector]:
         # Deterministic ordering: top Ethiopian wallets/banks first, then any added providers alphabetically.
-        priority = {
-            "telebirr": 0,
-            "cbe": 1,
-            "dashen": 2,
-            "mpesa": 3,
-            "amhara": 4,
-            "siinqee": 5,
-            "zamzam": 6,
-        }
+        priority = {"telebirr": 0}
         return sorted(
             self._connectors.values(),
             key=lambda c: (priority.get(c.provider_id, 100), c.provider_id),

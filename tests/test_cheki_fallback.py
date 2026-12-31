@@ -21,25 +21,25 @@ async def test_cheki_fallback_accepts_verified_response():
                 "success": True,
                 "verified": True,
                 "data": {
-                    "reference": "FT26350FQCGM",
+                    "reference": "DLQ86J2P4M",
                     "amount": 999.0,
                     "currency": "ETB",
                     "senderName": "Sender",
-                    "senderAccount": "10001111222233",
+                    "senderAccount": "251911001122",
                     "receiverName": "Receiver",
-                    "receiverAccount": "10009999888877",
-                    "date": "2026-12-16",
+                    "receiverAccount": "251922003344",
+                    "date": "2026-12-26",
                 },
             },
         )
 
     fb = ChekiFallbackClient(client=_client(handler))
-    res = await fb.verify("cbe", "FT26350FQCGM")
+    res = await fb.verify("telebirr", "DLQ86J2P4M")
     assert res is not None
     assert res.status == VerificationStatus.VALID
     assert res.amount == pytest.approx(999.0)
-    assert res.sender_account == "1000****2233"
-    assert res.receiver_account == "1000****8877"
+    assert res.sender_account == "2519****1122"
+    assert res.receiver_account == "2519****3344"
 
 
 @pytest.mark.asyncio

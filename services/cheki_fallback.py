@@ -13,13 +13,7 @@ logger = logging.getLogger(__name__)
 
 # Map our connector provider_ids to cheki.et bank IDs.
 _BANK_ID_MAP = {
-    "cbe": "cbe",
     "telebirr": "telebirr",
-    "mpesa": "mpesa",
-    "amhara": "amhara",
-    "dashen": "dashen",
-    "siinqee": "siinqee",
-    "zamzam": "zamzam",
 }
 
 

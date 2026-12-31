@@ -134,6 +134,17 @@ async def cb_verify_menu(
     if user.is_banned:
         await callback.answer(t(user.language, "banned_message"), show_alert=True)
         return
+    all_conns = registry.all()
+    if len(all_conns) == 1:
+        conn = all_conns[0]
+        await state.set_state(VerifyFlow.waiting_reference)
+        await state.update_data(provider_id=conn.provider_id)
+        await callback.message.edit_text(
+            t(user.language, "ask_reference", provider=html.escape(conn.get_display_name(user.language))),
+            reply_markup=cancel_kb(user.language),
+        )
+        await callback.answer()
+        return
     await state.set_state(VerifyFlow.waiting_provider)
     await callback.message.edit_text(
         t(user.language, "choose_provider"),

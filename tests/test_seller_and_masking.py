@@ -24,33 +24,18 @@ def test_redact_accounts_in_log_text():
     assert "2519****3344" in redacted
 
 
-def test_registry_auto_discovers_and_detects_providers():
+def test_registry_auto_discovers_telebirr():
     reg = build_default_registry()
-    assert set(reg.ids()) >= {"telebirr", "cbe"}
+    assert reg.ids() == ["telebirr"]
 
     # Telebirr URL & ref
-    conn, ref, extra = reg.auto_detect("https://transactioninfo.ethiotelecom.et/receipt/AID1OR3NN1")
+    conn, ref, _ = reg.auto_detect("https://transactioninfo.ethiotelecom.et/receipt/DLQ86J2P4M")
     assert conn.provider_id == "telebirr"
-    assert ref == "AID1OR3NN1"
+    assert ref == "DLQ86J2P4M"
 
-    conn2, ref2, _ = reg.auto_detect("AID1OR3NN1")
+    conn2, ref2, _ = reg.auto_detect("DLQ86J2P4M")
     assert conn2.provider_id == "telebirr"
-    assert ref2 == "AID1OR3NN1"
-
-    # CBE URL, FT ref, and combined FT+last8
-    c3, r3, _ = reg.auto_detect("https://mbreciept.cbe.com.et/AbCdEf987654")
-    assert c3.provider_id == "cbe"
-    assert r3 == "AbCdEf987654"
-
-    c4, r4, e4 = reg.auto_detect("FT26012ABCDE")
-    assert c4.provider_id == "cbe"
-    assert r4 == "FT26012ABCDE"
-    assert e4 == {}
-
-    c5, r5, e5 = reg.auto_detect("FT26012ABCDE-12345678")
-    assert c5.provider_id == "cbe"
-    assert r5 == "FT26012ABCDE"
-    assert e5 == {"account_last8": "12345678"}
+    assert ref2 == "DLQ86J2P4M"
 
 
 def test_seller_check_mismatch_amount_and_receiver():
