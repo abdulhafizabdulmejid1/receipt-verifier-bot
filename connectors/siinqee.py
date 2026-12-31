@@ -77,6 +77,7 @@ class SiinqeeConnector(ReceiptConnector):
 
     def __init__(self, **kwargs: Any):
         kwargs["max_retries"] = 0
+        kwargs.pop("enable_legacy_endpoint", None)
         super().__init__(**kwargs)
 
     def extract_reference(self, text: str) -> tuple[str, dict[str, str]] | None:

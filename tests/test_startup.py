@@ -1,0 +1,18 @@
+from __future__ import annotations
+
+import main
+from db.session import Database
+from services.config import Settings
+
+
+def test_build_dispatcher_startup_smoke():
+    """Guard against startup crashes (e.g. connector __init__ kwarg mismatches)."""
+    db = Database("sqlite:///:memory:")
+    db.init()
+    try:
+        dp = main.build_dispatcher(db=db, settings=Settings())
+        reg = dp.workflow_data["registry"]
+        assert len(reg.ids()) == 13
+        assert [r.name for r in dp.sub_routers] == ["start", "admin", "history", "settings", "verify"]
+    finally:
+        db.dispose()

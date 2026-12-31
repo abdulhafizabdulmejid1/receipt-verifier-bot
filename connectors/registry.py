@@ -102,12 +102,14 @@ def build_default_registry(**connector_kwargs: Any) -> ConnectorRegistry:
     """Instantiate all auto-discovered connectors with shared HTTP/config options."""
     classes = discover_connector_classes()
     instances: list[ReceiptConnector] = []
+    base_params = set(inspect.signature(ReceiptConnector.__init__).parameters.keys()) - {"self"}
     for _, cls in classes.items():
-        # Pass only kwargs supported by the connector constructor signature.
-        sig = inspect.signature(cls.__init__)
-        params = sig.parameters
+        # Pass only kwargs supported by the connector (or ReceiptConnector.__init__ when **kwargs is used).
+        params = inspect.signature(cls.__init__).parameters
+        allowed = (set(params.keys()) - {"self"}) | base_params
         if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
-            instances.append(cls(**connector_kwargs))
+            filtered = {k: v for k, v in connector_kwargs.items() if k in allowed}
+            instances.append(cls(**filtered))
         else:
             filtered = {k: v for k, v in connector_kwargs.items() if k in params}
             instances.append(cls(**filtered))
