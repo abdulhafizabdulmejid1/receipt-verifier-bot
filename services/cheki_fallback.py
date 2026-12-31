@@ -17,7 +17,6 @@ _BANK_ID_MAP = {
     "telebirr": "telebirr",
     "boa": "boa",
     "mpesa": "mpesa",
-    "awash": "awash",
     "zemen": "zemen",
     "amhara": "amhara",
     "bunna": "bunna",

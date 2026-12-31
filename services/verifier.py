@@ -332,14 +332,15 @@ class VerificationService:
 
         # Store minimal check log: user_id, reference, provider, result, time
         self.db.record_check(user_id, cache_key_ref, provider_id, result.status)
+        no_quota_statuses = {
+            VerificationStatus.PROVIDER_DOWN,
+            VerificationStatus.PROVIDER_ERROR,
+            VerificationStatus.CHANGED_PAGE,
+        }
+        no_quota_errors = {"token_required", "invalid_format"}
         new_used = (
             used_today
-            if result.status
-            in {
-                VerificationStatus.PROVIDER_DOWN,
-                VerificationStatus.PROVIDER_ERROR,
-                VerificationStatus.CHANGED_PAGE,
-            }
+            if (result.status in no_quota_statuses or result.error_code in no_quota_errors)
             else used_today + 1
         )
         return VerifyOutcome(

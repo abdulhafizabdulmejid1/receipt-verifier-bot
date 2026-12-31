@@ -8,7 +8,6 @@ import pytest
 
 from connectors.abay import AbayConnector
 from connectors.amhara import AmharaConnector
-from connectors.awash import AwashConnector
 from connectors.base import VerificationStatus
 from connectors.boa import BoAConnector
 from connectors.bunna import BunnaConnector
@@ -27,13 +26,12 @@ def _client(handler) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
 
-def test_registry_discovers_all_13_providers_and_urls():
+def test_registry_discovers_all_12_providers_and_urls():
     reg = build_default_registry()
     assert set(reg.ids()) == {
         "telebirr",
         "cbe",
         "boa",
-        "awash",
         "dashen",
         "mpesa",
         "amhara",
@@ -47,7 +45,6 @@ def test_registry_discovers_all_13_providers_and_urls():
 
     assert reg.auto_detect("https://cs.bankofabyssinia.com/slip/?trx=FT26000ABCDE")[0].provider_id == "boa"
     assert reg.auto_detect("https://m-pesabusiness.safaricom.et/api/receipt/getReceipt?trxNo=MP26000ABC")[0].provider_id == "mpesa"
-    assert reg.auto_detect("https://awashpay.awashbank.com:8225/-2KDL95XE81-4U0000")[0].provider_id == "awash"
     assert reg.auto_detect("https://share.zemenbank.com/ft/12345678108IBET250000001/pdf")[0].provider_id == "zemen"
     assert reg.auto_detect("https://receipt.amharabank.com.et/?trx=FT26250AB1CD")[0].provider_id == "amhara"
     assert reg.auto_detect("https://online.bunnabanksc.com/receipt/#/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")[0].provider_id == "bunna"
@@ -56,57 +53,6 @@ def test_registry_discovers_all_13_providers_and_urls():
     assert reg.auto_detect("https://receipts.siinqeebank.com:871/generate/12B004k262950001")[0].provider_id == "siinqee"
     assert reg.auto_detect("https://abaymobile.com.et/info/000FTRM25000000112345678901")[0].provider_id == "abay"
     assert reg.auto_detect("https://receipt.zamzambank.com.et/receipt/12345678")[0].provider_id == "zamzam"
-
-
-@pytest.mark.asyncio
-async def test_awash_bare_numeric_id_gives_honest_link_hint():
-    called = False
-
-    def handler(req: httpx.Request) -> httpx.Response:
-        nonlocal called
-        called = True
-        return httpx.Response(200, text="Invalid receipt id")
-
-    conn = AwashConnector(client=_client(handler), max_retries=0)
-    res = await conn.verify("261227100913336")
-    assert res.status == VerificationStatus.NOT_FOUND
-    assert res.error_code == "token_required"
-    assert res.suggest_receipt_link is True
-    assert called is False
-
-
-@pytest.mark.asyncio
-async def test_awash_real_invalid_and_valid_html():
-    html_bad = (FIXTURES / "awash_invalid.html").read_text(encoding="utf-8")
-    conn_bad = AwashConnector(client=_client(lambda req: httpx.Response(200, text=html_bad)), max_retries=0)
-    assert (await conn_bad.verify("2KDL95XE81-4U0000")).status == VerificationStatus.NOT_FOUND
-
-    seen_urls: list[str] = []
-
-    def handler_ok(req: httpx.Request) -> httpx.Response:
-        seen_urls.append(str(req.url))
-        return httpx.Response(
-            200,
-            text="""
-            <html><body><table>
-              <tr><td>Sender Name</td><td>Abebe Test</td></tr>
-              <tr><td>Sender Account</td><td>01320123456700</td></tr>
-              <tr><td>Receiver Name</td><td>Hamza Store</td></tr>
-              <tr><td>Receiver Account</td><td>01320987654300</td></tr>
-              <tr><td>Transaction ID</td><td>261227100913336</td></tr>
-              <tr><td>Transaction Date</td><td>2026-12-27 10:09:13</td></tr>
-              <tr><td>Amount</td><td>1,250.00 ETB</td></tr>
-            </table></body></html>
-            """,
-        )
-
-    conn_ok = AwashConnector(client=_client(handler_ok), max_retries=0)
-    res = await conn_ok.verify("-2KDL95XE81-4U0000")
-    assert seen_urls == ["https://awashpay.awashbank.com:8225/-2KDL95XE81-4U0000"]
-    assert res.status == VerificationStatus.VALID
-    assert res.amount == pytest.approx(1250.0)
-    assert res.sender_account == "0132****6700"
-    assert res.receiver_account == "0132****4300"
 
 
 @pytest.mark.asyncio
