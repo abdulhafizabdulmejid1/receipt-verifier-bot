@@ -1,0 +1,133 @@
+{
+  "provider_id": "telebirr",
+  "display_name": "Telebirr",
+  "display_name_am": "ቴሌብር (Telebirr)",
+  "receipt_url_template": "https://transactioninfo.ethiotelecom.et/receipt/{reference}",
+  "url_regex": "https?://transactioninfo\\.ethiotelecom\\.et/receipt/([A-Za-z0-9]{6,20})",
+  "reference_regex": "^[A-Z0-9]{8,16}$",
+  "autodetect_regex": "^(?!FT[A-Z0-9]{8,14}$)(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*[0-9])[A-Z0-9]{10,14}$",
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9,am;q=0.8"
+  },
+  "not_found_phrases": [
+    "receipt not found",
+    "no record found",
+    "not exist",
+    "invalid receipt",
+    "transaction not found",
+    "could not be found",
+    "does not exist",
+    "no data",
+    "please enter a valid"
+  ],
+  "completed_statuses": [
+    "completed",
+    "success",
+    "successful",
+    "paid",
+    "done",
+    "ተጠናቋል"
+  ],
+  "failed_statuses": [
+    "failed",
+    "cancelled",
+    "canceled",
+    "reversed",
+    "pending",
+    "rejected",
+    "አልተሳካም"
+  ],
+  "table_row_selector": "tr",
+  "field_labels": {
+    "sender_name": [
+      "payer name",
+      "የከፋይ ስም"
+    ],
+    "sender_account": [
+      "payer telebirr no",
+      "payer telebirr number",
+      "payer account",
+      "የከፋይ ቴሌብር ቁጥር"
+    ],
+    "receiver_name": [
+      "credited party name",
+      "receiver name",
+      "beneficiary name",
+      "transaction to",
+      "የገንዘብ ተቀባይ ስም"
+    ],
+    "receiver_account": [
+      "credited party account no",
+      "credited party account",
+      "receiver account",
+      "የገንዘብ ተቀባይ ሂሳብ ቁጥር"
+    ],
+    "amount": [
+      "settled amount",
+      "የተከፈለው መጠን",
+      "total paid amount",
+      "ጠቅላላ የተከፈለ",
+      "transferred amount"
+    ],
+    "transaction_date": [
+      "payment date",
+      "transaction date",
+      "transaction time",
+      "የክፍያ ቀን"
+    ],
+    "raw_status": [
+      "transaction status",
+      "payment status",
+      "የክፍያው ሁኔታ",
+      "የግብይት ሁኔታ",
+      "status"
+    ],
+    "reference": [
+      "invoice no",
+      "invoice no.",
+      "receipt no",
+      "receipt no.",
+      "transaction number",
+      "transaction id"
+    ]
+  },
+  "field_exclude_terms": {
+    "amount": [
+      "discount",
+      "vat",
+      "tax",
+      "service fee",
+      "fee",
+      "stamp",
+      "word",
+      "commission",
+      "charge",
+      "disaster",
+      "balance",
+      "ቅናሽ",
+      "ታክስ",
+      "ተጨማሪ እሴት"
+    ],
+    "transaction_date": [
+      "vat",
+      "registration",
+      "reg.",
+      "tin",
+      "birth",
+      "expir"
+    ],
+    "reference": [
+      "vat",
+      "registration",
+      "tin"
+    ],
+    "raw_status": [
+      "vat",
+      "registration"
+    ]
+  },
+  "default_currency": "ETB",
+  "notes": "URL and table labels are based on public documentation. Live endpoint timed out from non-Ethiopian host during Step 0 (see docs/providers.md) — must be re-confirmed from an Ethiopian IP with a real receipt."
+}

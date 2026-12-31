@@ -1,0 +1,20 @@
+{
+  "provider_id": "amhara",
+  "display_name": "Amhara Bank",
+  "display_name_am": "አማራ ባንክ (Amhara)",
+  "api_url_template": "https://transaction.amharabank.com.et/{reference}",
+  "url_regex": "https?://(?:receipt|transaction)\\.amharabank\\.com\\.et/(?:#/)?([A-Za-z0-9_-]{6,40})",
+  "reference_regex": "^[A-Z0-9]{8,24}$",
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "application/json"
+  },
+  "not_found_phrases": [
+    "not found",
+    "invalid reference",
+    "does not exist",
+    "no record"
+  ],
+  "default_currency": "ETB",
+  "notes": "Verified live 2026-12-31 (TCP 345ms, no captcha). Exact API endpoint and JSON keys extracted directly from https://receipt.amharabank.com.et/static/js/main.6e221367.js: data.{amount, totalAmount, debitorName, debitAccount, creditorName, receiverName, creditAccountId, reveiverAccount, bookingDate, transactionReference, referenceNo}. Invalid ref returned HTTP 500 JSON (mapped honestly to PROVIDER ERROR, never NOT FOUND)."
+}

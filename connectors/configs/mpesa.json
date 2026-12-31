@@ -1,0 +1,33 @@
+{
+  "provider_id": "mpesa",
+  "display_name": "M-Pesa Ethiopia",
+  "display_name_am": "ኤም-ፔሳ (M-Pesa)",
+  "api_url_template": "https://m-pesabusiness.safaricom.et/api/receipt/getReceipt?trxNo={reference}",
+  "url_regex": "https?://m-pesabusiness\\.safaricom\\.et/[^\\s]*[?&]trxNo=([A-Za-z0-9]{6,24})",
+  "reference_regex": "^[A-Z0-9]{8,20}$",
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "application/json, text/plain, */*"
+  },
+  "not_found_codes": ["2032"],
+  "not_found_phrases": [
+    "does not exist",
+    "not found",
+    "invalid receipt"
+  ],
+  "success_codes": ["0", "200", "00"],
+  "envelope_keys": ["data", "receipt", "result", "transaction"],
+  "json_fields": {
+    "reference": ["trxNo", "receiptNo", "transactionId", "reference"],
+    "amount": ["amount", "transactionAmount", "paidAmount", "totalAmount"],
+    "currency": ["currency", "currencyCode"],
+    "sender_name": ["senderName", "customerName", "payerName", "debitPartyName"],
+    "sender_account": ["senderMsisdn", "senderPhone", "debitParty", "msisdn", "phone"],
+    "receiver_name": ["receiverName", "merchantName", "businessName", "creditPartyName"],
+    "receiver_account": ["receiverMsisdn", "shortCode", "creditParty", "tillNumber"],
+    "transaction_date": ["transactionDate", "date", "completedTime", "createdAt", "timestamp"],
+    "raw_status": ["status", "responseDescription", "transactionStatus"]
+  },
+  "default_currency": "ETB",
+  "notes": "Verified live 2026-12-31 (TCP 129ms, HTTP 200 JSON 1.5s, no captcha). Invalid response captured verbatim: {\"responseCode\":\"2032\",\"responseDescription\":\"The transaction receipt number does not exist.\"}. Valid JSON keys must still be confirmed with a real M-Pesa transaction number."
+}

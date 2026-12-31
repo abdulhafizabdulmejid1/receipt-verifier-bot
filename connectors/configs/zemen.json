@@ -1,0 +1,17 @@
+{
+  "provider_id": "zemen",
+  "display_name": "Zemen Bank",
+  "display_name_am": "ዘመን ባንክ (Zemen)",
+  "api_url_template": "https://share.zemenbank.com/ft/{reference}/pdf",
+  "url_regex": "https?://share\\.zemenbank\\.com/ft/([A-Za-z0-9_-]{6,80})",
+  "reference_regex": "^[A-Za-z0-9_-]{6,80}$",
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "application/pdf, application/json, */*"
+  },
+  "not_found_phrases": [
+    "transaction not found",
+    "not found"
+  ],
+  "notes": "Verified live 2026-12-31 (TCP 163ms, HTTP 404 JSON 1.3s, no captcha). Invalid response captured verbatim: {\"messages\":\"Transaction not found.\",\"status\":\"404\"}. Valid response is a PDF; PDF parsing will be enabled once a real redacted sample is verified and pypdf is installed (returns CHANGED PAGE on 200 PDF instead of a false VALID)."
+}

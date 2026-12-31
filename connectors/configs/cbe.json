@@ -1,0 +1,125 @@
+{
+  "provider_id": "cbe",
+  "display_name": "CBE",
+  "display_name_am": "የኢትዮጵያ ንግድ ባንክ (CBE)",
+  "api_url_template": "https://mbreciept.cbe.com.et/api/receipt/{reference}",
+  "viewer_url_template": "https://mbreciept.cbe.com.et/{reference}",
+  "legacy_pdf_url_template": "https://apps.cbe.com.et:100/?id={reference}{account_last8}",
+  "url_regex": "https?://mbreci?e?pt\\.cbe\\.com\\.et/([A-Za-z0-9_-]{6,64})",
+  "legacy_url_regex": "https?://apps\\.cbe\\.com\\.et(?::100)?/\\?id=(FT[A-Za-z0-9]{8,14}?)(\\d{8})?(?![A-Za-z0-9])",
+  "ft_reference_regex": "^FT[A-Z0-9]{8,14}$",
+  "ft_with_account_regex": "^(FT[A-Z0-9]{8,14})[-_ ]?(\\d{8})$",
+  "reference_regex": "^[A-Za-z0-9_-]{8,64}$",
+  "account_last8_regex": "^\\d{8}$",
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "*/*",
+    "Referer": "https://mbreciept.cbe.com.et/"
+  },
+  "not_found_http_statuses": [400, 404],
+  "not_found_messages": [
+    "receipt not found",
+    "transaction not found",
+    "invalid receipt reference",
+    "no record found",
+    "does not exist"
+  ],
+  "completed_statuses": [
+    "completed",
+    "success",
+    "successful",
+    "paid",
+    "approved",
+    "settled"
+  ],
+  "failed_statuses": [
+    "failed",
+    "failure",
+    "cancelled",
+    "canceled",
+    "reversed",
+    "rejected",
+    "declined"
+  ],
+  "envelope_keys": [
+    "payment",
+    "data",
+    "receipt",
+    "transaction",
+    "result"
+  ],
+  "json_fields": {
+    "reference": [
+      "referenceNo",
+      "transactionReference",
+      "reference",
+      "receiptId",
+      "id",
+      "refNo"
+    ],
+    "amount": [
+      "amount",
+      "transferredAmount",
+      "transactionAmount",
+      "settledAmount",
+      "totalDebited"
+    ],
+    "currency": [
+      "currency",
+      "currencyCode"
+    ],
+    "sender_name": [
+      "payer",
+      "payerName",
+      "senderName"
+    ],
+    "sender_account": [
+      "payerAccount",
+      "senderAccount",
+      "debitAccount"
+    ],
+    "receiver_name": [
+      "receiver",
+      "receiverName",
+      "beneficiaryName"
+    ],
+    "receiver_account": [
+      "receiverAccount",
+      "beneficiaryAccount",
+      "creditAccount"
+    ],
+    "transaction_date": [
+      "dateTime",
+      "transactionDate",
+      "date",
+      "paymentDate",
+      "createdAt",
+      "timestamp"
+    ],
+    "raw_status": [
+      "thirdPartyStatus",
+      "statusDesc",
+      "status",
+      "transactionStatus"
+    ]
+  },
+  "nested_receiver_fallbacks": [
+    {
+      "object": "merchant",
+      "name": "merchantName",
+      "account": "merchantShortCode"
+    },
+    {
+      "object": "otherBank",
+      "name": "accountHolderName",
+      "account": "accountNumber"
+    },
+    {
+      "object": "billPayment",
+      "name": "payeeName",
+      "account": "payeeId"
+    }
+  ],
+  "default_currency": "ETB",
+  "notes": "Schema extracted directly from CBE's live public viewer bundle (https://mbreciept.cbe.com.et/_nuxt/LoI3fl8i.js) on 2026-12-31. HTTP 502 'Could not retrieve the transaction' is treated honestly as PROVIDER ERROR (never NOT FOUND). HTTP 404/400 from CBE's own error handler maps to NOT FOUND."
+}
