@@ -6,18 +6,13 @@ from pathlib import Path
 import httpx
 import pytest
 
-from connectors.abay import AbayConnector
 from connectors.amhara import AmharaConnector
 from connectors.base import VerificationStatus
-from connectors.boa import BoAConnector
-from connectors.bunna import BunnaConnector
 from connectors.dashen import DashenConnector
 from connectors.mpesa import MPesaConnector
 from connectors.registry import build_default_registry
 from connectors.siinqee import SiinqeeConnector
-from connectors.wegagen import WegagenConnector
 from connectors.zamzam import ZamZamConnector
-from connectors.zemen import ZemenConnector
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -26,63 +21,23 @@ def _client(handler) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
 
-def test_registry_discovers_all_12_providers_and_urls():
+def test_registry_discovers_all_7_reference_friendly_providers():
     reg = build_default_registry()
     assert set(reg.ids()) == {
         "telebirr",
         "cbe",
-        "boa",
         "dashen",
         "mpesa",
         "amhara",
-        "bunna",
-        "zemen",
-        "wegagen",
-        "abay",
         "siinqee",
         "zamzam",
     }
 
-    assert reg.auto_detect("https://cs.bankofabyssinia.com/slip/?trx=FT26000ABCDE")[0].provider_id == "boa"
     assert reg.auto_detect("https://m-pesabusiness.safaricom.et/api/receipt/getReceipt?trxNo=MP26000ABC")[0].provider_id == "mpesa"
-    assert reg.auto_detect("https://share.zemenbank.com/ft/12345678108IBET250000001/pdf")[0].provider_id == "zemen"
     assert reg.auto_detect("https://receipt.amharabank.com.et/?trx=FT26250AB1CD")[0].provider_id == "amhara"
-    assert reg.auto_detect("https://online.bunnabanksc.com/receipt/#/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")[0].provider_id == "bunna"
     assert reg.auto_detect("https://receipts.dashenbanksc.com/receipt/B22WDTI00SAMPLE1")[0].provider_id == "dashen"
-    assert reg.auto_detect("https://transinfo.wegagenbanksc.com.et:8183/?id=000SAMP2600000001234DFTD")[0].provider_id == "wegagen"
     assert reg.auto_detect("https://receipts.siinqeebank.com:871/generate/12B004k262950001")[0].provider_id == "siinqee"
-    assert reg.auto_detect("https://abaymobile.com.et/info/000FTRM25000000112345678901")[0].provider_id == "abay"
     assert reg.auto_detect("https://receipt.zamzambank.com.et/receipt/12345678")[0].provider_id == "zamzam"
-
-
-@pytest.mark.asyncio
-async def test_boa_real_invalid_and_valid_schema():
-    payload_bad = json.loads((FIXTURES / "boa_invalid.json").read_text(encoding="utf-8"))
-    conn_bad = BoAConnector(client=_client(lambda req: httpx.Response(200, json=payload_bad)), max_retries=0)
-    res_bad = await conn_bad.verify("FT26000TEST0")
-    assert res_bad.status == VerificationStatus.NOT_FOUND
-    assert res_bad.suggest_receipt_link is True
-
-    valid_payload = {
-        "header": {"status": "success"},
-        "body": [
-            {
-                "Source Account Name": "Sender Test",
-                "Source Account": "123456789",
-                "Receiver's Name": "Receiver Test",
-                "Receiver's Account": "987654321",
-                "Transferred Amount": "5,000.00 ETB",
-                "Transaction Date": "2026-12-30",
-                "Transaction Reference": "FT26300VALID",
-                "Transaction Type": "Account Transfer",
-            }
-        ],
-    }
-    conn_ok = BoAConnector(client=_client(lambda req: httpx.Response(200, json=valid_payload)), max_retries=0)
-    res_ok = await conn_ok.verify("FT26300VALID", extra={"account_last5": "54321"})
-    assert res_ok.status == VerificationStatus.VALID
-    assert res_ok.amount == pytest.approx(5000.0)
-    assert res_ok.sender_account == "12****6789"
 
 
 @pytest.mark.asyncio
@@ -103,35 +58,6 @@ async def test_mpesa_invalid_and_pdf_text_parser():
     assert res.amount == pytest.approx(850.0)
     assert res.sender_account == "2517****3344"
     assert res.receiver_account == "2517****4455"
-
-
-@pytest.mark.asyncio
-async def test_bunna_failure_and_real_schema():
-    import base64
-
-    token = base64.b64encode(b"0123456789abcdef0123456789abcdef").decode("ascii")
-    fail_payload = json.loads((FIXTURES / "bunna_failure.json").read_text(encoding="utf-8"))
-    conn_fail = BunnaConnector(client=_client(lambda req: httpx.Response(200, json=fail_payload)), max_retries=0)
-    assert (await conn_fail.verify(token)).status == VerificationStatus.PROVIDER_ERROR
-
-    ok_payload = {
-        "status": "SUCCESS",
-        "receipt": {
-            "drAccountName": "Sender One",
-            "drAccount": "1000*****0001",
-            "crAccountName": "Receiver Two",
-            "crAccount": "9000*****0002",
-            "currency": "ETB",
-            "tranId": "BB00001",
-            "tranDate": "2026-10-01 00:00:00",
-            "amount": 1250.0,
-        },
-    }
-    conn_ok = BunnaConnector(client=_client(lambda req: httpx.Response(200, json=ok_payload)), max_retries=0)
-    res = await conn_ok.verify(token)
-    assert res.status == VerificationStatus.VALID
-    assert res.amount == pytest.approx(1250.0)
-    assert res.transaction_date == "2026-10-01"
 
 
 @pytest.mark.asyncio
@@ -172,30 +98,7 @@ async def test_amhara_real_schema_and_status_mat():
 
 
 @pytest.mark.asyncio
-async def test_zemen_404_and_pdf_text_parser():
-    payload = json.loads((FIXTURES / "zemen_invalid.json").read_text(encoding="utf-8"))
-    conn = ZemenConnector(client=_client(lambda req: httpx.Response(404, json=payload)), max_retries=0)
-    assert (await conn.verify("12345678108IBET250000001")).status == VerificationStatus.NOT_FOUND
-
-    sample_pdf_text = (
-        "Zemen Bank Date: 20-Oct-2025 "
-        "Payer name: Sender Test የከፋይ "
-        "Payer account no.: 1****1111 የከፋይ "
-        "Recipient name: Receiver Test የገንዘብ "
-        "Recipient account no.: 1****6626 COMMERCIAL BANK OF ETHIOPIA የገንዘብ "
-        "Reference No: 108IBET250000001 የግብይት "
-        "Transaction status: Completed የተከፈለ "
-        "Settled Amount ETB 20,000.00 የአገልግሎት"
-    )
-    res = conn.parse_pdf_text("12345678108IBET250000001", sample_pdf_text)
-    assert res.status == VerificationStatus.VALID
-    assert res.amount == pytest.approx(20000.0)
-    assert res.transaction_date == "20-Oct-2025"
-
-
-@pytest.mark.asyncio
-async def test_dashen_wegagen_siinqee_abay_zamzam():
-    # Dashen
+async def test_dashen_siinqee_zamzam():
     dash = DashenConnector(
         client=_client(
             lambda req: httpx.Response(
@@ -211,29 +114,6 @@ async def test_dashen_wegagen_siinqee_abay_zamzam():
     d_res = await dash.verify("B22WDTI00SAMPLE1")
     assert d_res.status == VerificationStatus.VALID and d_res.amount == pytest.approx(450.0)
 
-    # Wegagen (UTC -> Addis UTC+3 date shift)
-    weg = WegagenConnector(
-        client=_client(
-            lambda req: httpx.Response(
-                200,
-                json={
-                    "trnRefNo": "000SAMP260000000",
-                    "txnAmount": 160,
-                    "currency": "ETB",
-                    "trnDt": "2026-07-06T21:00:00.000Z",
-                    "sender_name": "PAYER",
-                    "receiver_name": "PAYEE",
-                    "sender_account": "1000000000001",
-                    "receiver_account": "2000000000009",
-                },
-            )
-        ),
-        max_retries=0,
-    )
-    w_res = await weg.verify("000SAMP2600000001234DFTD")
-    assert w_res.status == VerificationStatus.VALID and w_res.transaction_date == "2026-07-07"
-
-    # Siinqee (case-sensitive + max_retries forced to 0)
     siq = SiinqeeConnector(
         client=_client(
             lambda req: httpx.Response(
@@ -249,26 +129,6 @@ async def test_dashen_wegagen_siinqee_abay_zamzam():
     s_res = await siq.verify("12B004k262950001")
     assert s_res.status == VerificationStatus.VALID and s_res.amount == pytest.approx(300.0)
 
-    # Abay
-    abay = AbayConnector(
-        client=_client(
-            lambda req: httpx.Response(
-                200,
-                text="<html><body>Abay Bank <h2>Transaction Details</h2><table>"
-                "<tr><td>Payer Name</td><td>Alice</td></tr>"
-                "<tr><td>Receiver Name</td><td>Bob</td></tr>"
-                "<tr><td>Reference No</td><td>000FTRM250000001</td></tr>"
-                "<tr><td>Date</td><td>30/12/2026</td></tr>"
-                "<tr><td>Amount</td><td>ETB 500</td></tr>"
-                "</table></body></html>",
-            )
-        ),
-        max_retries=0,
-    )
-    a_res = await abay.verify("000FTRM25000000112345678901")
-    assert a_res.status == VerificationStatus.VALID and a_res.amount == pytest.approx(500.0)
-
-    # ZamZam (D side + null 404)
     zz_ok = ZamZamConnector(
         client=_client(
             lambda req: httpx.Response(

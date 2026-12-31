@@ -40,15 +40,15 @@ def test_extract_telebirr_url_from_qr_screenshot():
     assert out.reference == "DLQ86J2P4M"
 
 
-def test_extract_boa_url_from_qr_screenshot():
+def test_extract_mpesa_url_from_qr_screenshot():
     reg = build_default_registry()
-    png = _make_qr_png("https://cs.bankofabyssinia.com/slip/?trx=FT26000ABCDE")
+    png = _make_qr_png("https://m-pesabusiness.safaricom.et/api/receipt/getReceipt?trxNo=MP26300ABC")
     out = extract_reference_from_image(png, reg)
     assert out is not None
     assert out.source == "qr"
     assert out.connector is not None
-    assert out.connector.provider_id == "boa"
-    assert out.reference == "FT26000ABCDE"
+    assert out.connector.provider_id == "mpesa"
+    assert out.reference == "MP26300ABC"
 
 
 def test_blank_image_returns_none():

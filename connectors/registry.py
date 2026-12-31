@@ -52,16 +52,11 @@ class ConnectorRegistry:
         priority = {
             "telebirr": 0,
             "cbe": 1,
-            "boa": 2,
-            "dashen": 3,
-            "mpesa": 4,
-            "amhara": 5,
-            "bunna": 6,
-            "zemen": 7,
-            "wegagen": 8,
-            "abay": 9,
-            "siinqee": 10,
-            "zamzam": 11,
+            "dashen": 2,
+            "mpesa": 3,
+            "amhara": 4,
+            "siinqee": 5,
+            "zamzam": 6,
         }
         return sorted(
             self._connectors.values(),

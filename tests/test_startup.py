@@ -12,8 +12,7 @@ def test_build_dispatcher_startup_smoke():
     try:
         dp = main.build_dispatcher(db=db, settings=Settings())
         reg = dp.workflow_data["registry"]
-        assert len(reg.ids()) == 12
-        assert "awash" not in reg.ids()
+        assert set(reg.ids()) == {"telebirr", "cbe", "dashen", "mpesa", "amhara", "siinqee", "zamzam"}
         assert [r.name for r in dp.sub_routers] == ["start", "admin", "history", "settings", "verify"]
     finally:
         db.dispose()
