@@ -21,6 +21,11 @@ _BANK_ID_MAP = {
     "zemen": "zemen",
     "amhara": "amhara",
     "bunna": "bunna",
+    "dashen": "dashen",
+    "wegagen": "wegagen",
+    "siinqee": "siinqee",
+    "abay": "abay",
+    "zamzam": "zamzam",
 }
 
 

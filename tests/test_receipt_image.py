@@ -57,3 +57,33 @@ def test_blank_image_returns_none():
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     assert extract_reference_from_image(buf.getvalue(), reg) is None
+
+
+def test_parse_telebirr_emvco_qr_and_boa_aes_qr():
+    import base64
+    from cryptography.hazmat.primitives import hashes, padding
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    from services.receipt_image import crc16_ccitt_false, parse_boa_qr, parse_telebirr_qr
+
+    # Build valid Telebirr EMVCo TLV + CRC-16 payload
+    ref_bytes = b"DLQ86J2P4M"
+    inner_hex = (bytes([0x00, len(ref_bytes)]) + ref_bytes).hex()
+    body = f"81{len(inner_hex):02d}{inner_hex}6304"
+    full_hex = f"{body}{crc16_ccitt_false(body):04X}"
+    b64_qr = base64.b64encode(full_hex.encode("ascii")).decode("ascii")
+    assert parse_telebirr_qr(b64_qr) == "DLQ86J2P4M"
+    # Corrupted CRC must be rejected
+    bad_hex = f"{body}0000"
+    assert parse_telebirr_qr(base64.b64encode(bad_hex.encode("ascii")).decode("ascii")) is None
+
+    # Build valid BoA AES-256-CBC QR payload
+    kdf = PBKDF2HMAC(algorithm=hashes.SHA1(), length=32, salt=b"salt", iterations=10_000)
+    key = kdf.derive(b"ELqVy2g4pGWLUIKSa+1ijwpPy6eDxBFBLBPrJ24v/IA=")
+    plaintext = b"111112345,Sender,500,FT26300QR123,2026-12-30,999954321,Receiver"
+    padder = padding.PKCS7(128).padder()
+    padded = padder.update(plaintext) + padder.finalize()
+    enc = Cipher(algorithms.AES(key), modes.CBC(b"1234567890123456")).encryptor()
+    boa_b64 = base64.b64encode(enc.update(padded) + enc.finalize()).decode("ascii")
+    parsed_boa = parse_boa_qr(boa_b64)
+    assert parsed_boa == ("FT26300QR123", {"account_last5": "54321", "alt_account_last5": "12345"})

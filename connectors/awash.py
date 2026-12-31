@@ -4,6 +4,7 @@ import logging
 import re
 import time
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 from bs4 import BeautifulSoup
@@ -13,8 +14,55 @@ from .base import ReceiptConnector, VerificationResult, VerificationStatus, pars
 logger = logging.getLogger(__name__)
 
 
+def _html_to_lines(html: str) -> list[str]:
+    soup = BeautifulSoup(html, "html.parser")
+    for tag in soup(["script", "style"]):
+        tag.decompose()
+    raw_text = soup.get_text("\n")
+    return [line.strip() for line in raw_text.splitlines() if line.strip()]
+
+
+def _find_value(lines: list[str], label: str, start_index: int = 0) -> str | None:
+    lower_label = label.lower()
+    # Pass 1: exact label line -> next line
+    for i in range(start_index, len(lines)):
+        low = lines[i].strip().lower()
+        if low in {lower_label, f"{lower_label}:", f"{lower_label}="}:
+            j = i + 1
+            if j < len(lines) and lines[j] == ":":
+                j += 1
+            if j < len(lines):
+                return lines[j]
+
+    # Pass 2: label: value on the same line
+    pat = re.compile(re.escape(label) + r"\s*[:=]\s*(.+)$", re.IGNORECASE)
+    for i in range(start_index, len(lines)):
+        m = pat.search(lines[i])
+        if m:
+            return m.group(1).strip()
+
+    # Pass 3: label without trailing words -> next line
+    tail_pat = re.compile(r"^.*?" + re.escape(label), re.IGNORECASE)
+    for i in range(start_index, len(lines)):
+        if lower_label in lines[i].lower():
+            remainder = tail_pat.sub("", lines[i]).strip().lower()
+            if remainder and not remainder.startswith(":"):
+                continue
+            j = i + 1
+            if j < len(lines) and lines[j] == ":":
+                j += 1
+            if j < len(lines):
+                return lines[j]
+    return None
+
+
 class AwashConnector(ReceiptConnector):
-    """Connector for Awash Bank / AwashPay public HTML receipt link."""
+    """Connector for Awash Bank / AwashPay public HTML receipt link.
+
+    AwashPay URLs carry a two-part share token (`-{BASE36}-{COUNTER}`) from the SMS/QR.
+    The visible numeric Transaction ID printed on the mobile app screen is NOT that token
+    and cannot look up a receipt directly.
+    """
 
     provider_id = "awash"
     display_name = "Awash Bank"
@@ -27,24 +75,20 @@ class AwashConnector(ReceiptConnector):
             return None
         url_match = re.search(self.config["url_regex"], raw, flags=re.IGNORECASE)
         if url_match:
-            return url_match.group(1), {}
-        if self.validate_reference(raw):
-            return raw, {}
+            return url_match.group(1).lstrip("-"), {}
+        cleaned = raw.lstrip("-")
+        if self.validate_reference(cleaned):
+            return cleaned, {}
         return None
 
     def validate_reference(self, reference: str) -> bool:
-        return bool(re.fullmatch(self.config["reference_regex"], reference.strip()))
+        return bool(re.fullmatch(self.config["reference_regex"], reference.strip().lstrip("-")))
 
     def matches_input(self, text: str) -> bool:
         return bool(re.search(self.config["url_regex"], text.strip(), flags=re.IGNORECASE))
 
-    def _match_field(self, label_text: str) -> str | None:
-        norm = re.sub(r"\s+", " ", label_text).strip().rstrip(":").lower()
-        for field_name, aliases in self.config.get("field_labels", {}).items():
-            for alias in aliases:
-                if alias.lower() == norm or alias.lower() in norm:
-                    return field_name
-        return None
+    def _is_bare_numeric_id(self, ref: str) -> bool:
+        return ref.isdigit()
 
     def parse_html(self, reference: str, html: str, *, response_time_ms: float | None = None) -> VerificationResult:
         if not html or not html.strip():
@@ -64,29 +108,44 @@ class AwashConnector(ReceiptConnector):
                 reference=reference,
                 error_code="not_found",
                 response_time_ms=response_time_ms,
+                suggest_receipt_link=True,
                 message="Receipt not found on Awash Bank.",
             )
 
-        soup = BeautifulSoup(html, "html.parser")
-        extracted: dict[str, str] = {}
-        for row in soup.select("tr"):
-            cells = row.find_all(["td", "th"])
-            if len(cells) < 2:
-                continue
-            label = cells[0].get_text(" ", strip=True)
-            value = cells[1].get_text(" ", strip=True)
-            field = self._match_field(label)
-            if field and value and field not in extracted:
-                extracted[field] = value
+        lines = _html_to_lines(html)
+        sender_name = _find_value(lines, "Sender Name") or _find_value(lines, "Customer Name")
+        sender_account = (
+            _find_value(lines, "Sender Account")
+            or _find_value(lines, "Source Account")
+            or _find_value(lines, "Account No")
+        )
+        receiver_name = (
+            _find_value(lines, "Receiver Name")
+            or _find_value(lines, "Beneficiary name")
+            or _find_value(lines, "Merchant")
+            or _find_value(lines, "Recipient")
+        )
+        receiver_account = (
+            _find_value(lines, "Receiver Account")
+            or _find_value(lines, "Beneficiary Account")
+            or _find_value(lines, "Till Number")
+            or _find_value(lines, "Recipient")
+            or _find_value(lines, "Phone Number")
+        )
+        tx_date = _find_value(lines, "Transaction Date") or _find_value(lines, "Transaction Time")
+        tx_id = _find_value(lines, "Transaction ID") or reference
+        tx_type = _find_value(lines, "Transaction Type") or _find_value(lines, "Transaction type")
+        amount = parse_amount(_find_value(lines, "Amount"))
 
-        amount = parse_amount(extracted.get("amount"))
-        sender_name = extracted.get("sender_name")
-        sender_account = extracted.get("sender_account")
-        receiver_name = extracted.get("receiver_name")
-        receiver_account = extracted.get("receiver_account")
-
-        if amount is None or not (sender_name or sender_account) or not (receiver_name or receiver_account):
-            logger.warning("Awash parser missing required fields for %s (found: %s)", reference, sorted(extracted.keys()))
+        if (
+            amount is None
+            or amount <= 0
+            or not sender_name
+            or not sender_account
+            or not (receiver_name or receiver_account)
+            or not tx_date
+        ):
+            logger.warning("Awash parser missing required fields ref=%s len=%d", reference, len(html))
             return VerificationResult(
                 status=VerificationStatus.CHANGED_PAGE,
                 provider=self.provider_id,
@@ -99,30 +158,44 @@ class AwashConnector(ReceiptConnector):
         return VerificationResult(
             status=VerificationStatus.VALID,
             provider=self.provider_id,
-            reference=reference,
+            reference=tx_id,
             amount=amount,
             currency=self.config.get("default_currency", "ETB"),
             sender_name=sender_name,
             sender_account=sender_account,
             receiver_name=receiver_name,
             receiver_account=receiver_account,
-            transaction_date=extracted.get("transaction_date"),
+            transaction_date=tx_date,
+            raw_status=tx_type,
             response_time_ms=response_time_ms,
         ).with_masked_accounts()
 
     async def verify(self, reference: str, extra: dict[str, Any] | None = None) -> VerificationResult:
-        ref = reference.strip()
+        ref = reference.strip().lstrip("-")
         if not self.validate_reference(ref):
             return VerificationResult(
                 status=VerificationStatus.NOT_FOUND,
                 provider=self.provider_id,
                 reference=ref,
                 error_code="invalid_format",
+                suggest_receipt_link=True,
                 message="Invalid Awash receipt link/token.",
             )
-        # AwashPay's nginx returns 403 Forbidden if the path does not start with "-".
-        path_ref = ref if ref.startswith("-") else f"-{ref}"
-        url = self.config["receipt_url_template"].format(reference=path_ref)
+
+        # Bare numeric Transaction IDs (e.g. 261227100913336) cannot open AwashPay receipts;
+        # guide the seller honestly without wasting a request that always returns "Invalid receipt id".
+        if self._is_bare_numeric_id(ref):
+            return VerificationResult(
+                status=VerificationStatus.NOT_FOUND,
+                provider=self.provider_id,
+                reference=ref,
+                error_code="token_required",
+                suggest_receipt_link=True,
+                message="Awash requires the full SMS share link (awashpay.awashbank.com:8225/-...-...); numeric ID alone cannot be verified.",
+            )
+
+        # AwashPay's nginx requires the leading "-" on every share token.
+        url = self.config["receipt_url_template"].format(reference=quote(ref, safe="-_"))
         t0 = time.perf_counter()
         try:
             response = await self.fetch_with_retries(url)
@@ -158,6 +231,7 @@ class AwashConnector(ReceiptConnector):
                 reference=ref,
                 error_code="http_404",
                 response_time_ms=elapsed_ms,
+                suggest_receipt_link=True,
                 message="Receipt not found on Awash Bank.",
             )
         if response.status_code >= 500:
@@ -177,6 +251,7 @@ class AwashConnector(ReceiptConnector):
                 reference=ref,
                 error_code=f"http_{response.status_code}",
                 response_time_ms=elapsed_ms,
+                suggest_receipt_link=True,
                 message=f"Unexpected HTTP {response.status_code} from Awash Bank.",
                 counts_as_provider_failure=True,
             )

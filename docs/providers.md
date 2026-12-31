@@ -127,7 +127,7 @@ Measured directly from this machine (`Python` diagnostic script, no proxy env va
 | **Awash Bank (AwashPay)** | `https://awashpay.awashbank.com:8225/-{token}` | TCP OK `235ms`, HTTP `200` HTML (`1.5s`), no captcha. **Live discovery (`2027-01-01`):** nginx returns **`403 Forbidden`** without leading `-`, and HTTP `200` `"Invalid receipt id"` with leading `-`. | **YES** (`awash.py` + `awash.json`; now auto-prepends `-` & matches `"invalid receipt id"`) |
 | **Zemen Bank** | `https://share.zemenbank.com/ft/TESTTOKEN/pdf` | TCP OK `163ms`, HTTP `404` JSON (`1.3s`), invalid body verbatim: `{"messages":"Transaction not found.","status":"404"}` | **YES** (`zemen.py` + `zemen.json`; valid PDF returns `CHANGED PAGE` until real PDF sample parsed) |
 | **CBE** | `https://mbreciept.cbe.com.et/api/receipt/FT26350FQCGM` | TCP OK `176ms`, HTTP `502` (`1.5s`), real schema extracted from `LoI3fl8i.js` | **YES** (already included) |
-| **Telebirr** | `https://transactioninfo.ethiotelecom.et/receipt/DLQ86J2P4M` | **REACHABLE FROM ALETCLOUD (`2026-12-31 19:34`)!** Returned `CHANGED PAGE` immediately instead of timing out (local `102.208.x.x` Wi-Fi still times out). | **YES** (upgraded parser for vertical, horizontal, and div/span layouts + safe structural log hints) |
+| **Telebirr** | `https://transactioninfo.ethiotelecom.et/receipt/DLQ86J2P4M` | **100% PRODUCTION VERIFIED ON ALETCLOUD (`2027-01-01 01:26`)!** Returned real `VALID`: **`999.00 ETB`**, real sender/receiver (masked), real date **`26-12-2026 12:17:20`**, `Completed`. | **YES** (+ EMVCo Base64 TLV CRC-16 QR decoder) |
 | **CBE Birr** | `https://cbepay1.cbe.com.et/aureceipt?TID=...&PH=...` | TCP OK `174ms`, HTTP `200` ASP.NET WebForms (`__VIEWSTATE`, needs `TID` + payer phone) | **NO** (skipped until verified with real `TID`+`PH` & without asking unknown info) |
 | **Dashen Bank** | `https://receipts.dashenbanksc.com/receipt/...` | TCP OK `165ms`, HTTP `ConnectTimeout` (`15s`) | **NO** (timed out) |
 | **Coopay-Ebirr** | `https://transactioninfo.ebirr.com/...` | `DNS FAIL` (`gaierror`) | **NO** (DNS failed) |
@@ -142,3 +142,26 @@ Measured directly from this machine (`Python` diagnostic script, no proxy env va
 | **Oromia Bank** | `https://receipt.oromiabank.com/` | `DNS FAIL` (`gaierror`) | **NO** (DNS failed) |
 
 
+
+
+---
+
+## 4. Complete 13-Provider Matrix (Upgraded `2027-01-01` using MIT `1RB/cheki` protocol specs)
+
+| Provider | What the Seller Must Paste / Send | Response Format | Live Status |
+| --- | --- | --- | --- |
+| **Telebirr** | Reference (e.g. `DLQ86J2P4M`), link, or **in-app QR photo** | HTML | **Verified live on AletCloud** (`999.00 ETB`, `26-12-2026 12:17:20`) |
+| **CBE** | Full `mbreciept.cbe.com.et/...` link or Receipt ID (bare `FT...` may return `502`) | JSON | Schema verified from live `LoI3fl8i.js`; needs 1 real `mbreciept` ID test |
+| **Awash Bank** | **Full SMS share link** (`awashpay.awashbank.com:8225/-<base36>-<counter>`) or QR photo. *(Bare numeric Transaction ID like `261227100913336` CANNOT open the receipt — Awash requires the counter token!)* | HTML | Invalid response verified live; real valid link test needed |
+| **Bank of Abyssinia** | Full slip link (`/slip/?trx=...`) or **QR photo** (auto-decrypts AES-256-CBC to get `ref + last5`, then verifies live!) | JSON | Invalid response verified live; real slip/QR test needed |
+| **M-Pesa Ethiopia** | Reference (`trxNo`) or link | PDF-in-JSON (`base64Data`) | Invalid `2032` verified live; PDF parser added via `pypdf` |
+| **Dashen Bank** | **FT Ref** (e.g. `B22W...`) or link (not the longer Transfer Reference) | HTML / PDF | Added (`dashen.py`); test on AletCloud |
+| **Amhara Bank** | FT Ref (`FT` + 5 digits + 5 alnum) or `receipt.amharabank.com.et/?trx=...` | JSON | Bundle & protocol verified (`status=="MAT"`); test on AletCloud |
+| **Bunna Bank** | **Full receipt link** (`online.bunnabanksc.com/receipt/#/...`) or QR photo | JSON | Invalid response verified live; real schema fixed |
+| **Zemen Bank** | **Full share link** (`share.zemenbank.com/ft/{24-char}/pdf`) or QR photo | PDF | Invalid `404` verified live; PDF parser added via `pypdf` |
+| **Wegagen Bank** | **Full share link** (`:8183/?id={24-char}`) or 24-char share ID | JSON | Added (`wegagen.py`); test on AletCloud |
+| **Abay Bank** | **Full share link** (`abaymobile.com.et/info/{27-char}`) or QR photo | HTML | Added (`abay.py`); test on AletCloud |
+| **Siinqee Bank** | Exact case-sensitive 16-char ref or link (`max_retries=0`, limited opens!) | HTML / PDF | Added (`siinqee.py`); test on AletCloud |
+| **ZamZam Bank** | Receipt link (`receipt.zamzambank.com.et/receipt/{id}`) or numeric ID | JSON | Added (`zamzam.py`); test on AletCloud |
+
+> **Why Awash `261227100913336` failed:** It is **not** a bug in the bot. AwashPay's SMS URL is `https://awashpay.awashbank.com:8225/-2KLI2N773S-<counter>` (where `2KLI2N773S` is base-36 of `261227100913336`, plus a 6-char server counter token that only appears in the SMS link). The bot now immediately explains this in Amharic/English without wasting a network call.

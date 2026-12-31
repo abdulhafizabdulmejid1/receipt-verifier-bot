@@ -3,7 +3,9 @@ from __future__ import annotations
 import logging
 import re
 import time
+from datetime import datetime
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -12,12 +14,61 @@ from .base import ReceiptConnector, VerificationResult, VerificationStatus, pars
 logger = logging.getLogger(__name__)
 
 
-class AmharaConnector(ReceiptConnector):
-    """Connector for Amhara Bank public JSON receipt endpoint.
+def _clean_text(v: Any) -> str | None:
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return str(v)
+    if isinstance(v, str):
+        s = re.sub(r"\s+", " ", v).strip()
+        if not s or s.lower() == "null":
+            return None
+        return s[:120]
+    return None
 
-    Endpoint and exact JSON keys extracted directly from Amhara Bank's live
-    public frontend bundle (https://receipt.amharabank.com.et/static/js/main.6e221367.js).
-    """
+
+def _party_name(*candidates: Any) -> str | None:
+    for c in candidates:
+        t = _clean_text(c)
+        if t and not re.match(r"^A2A\s+Transfer\b", t, flags=re.IGNORECASE):
+            return t
+    return None
+
+
+def _party_account(*candidates: Any) -> str | None:
+    for c in candidates:
+        s = _clean_text(c)
+        if not s:
+            continue
+        s = s.replace(" ", "")
+        # Skip internal settlement accounts like "ETB0000000000000".
+        if re.fullmatch(r"[A-Z]{3}\d+", s, flags=re.IGNORECASE):
+            continue
+        return s
+    return None
+
+
+def _format_amhara_date(date_time: Any, booking_date: Any) -> str | None:
+    dt = _clean_text(date_time) or ""
+    m = re.fullmatch(r"(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})", dt)
+    if m:
+        y, mo, d, h, mi = 2000 + int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)), int(m.group(5))
+        try:
+            datetime(y, mo, d, h, mi)
+            return f"{y}-{m.group(2)}-{m.group(3)} {m.group(4)}:{m.group(5)}"
+        except ValueError:
+            pass
+    bd = _clean_text(booking_date) or ""
+    b = re.fullmatch(r"(\d{4})(\d{2})(\d{2})", bd)
+    if b:
+        try:
+            datetime(int(b.group(1)), int(b.group(2)), int(b.group(3)))
+            return f"{b.group(1)}-{b.group(2)}-{b.group(3)}"
+        except ValueError:
+            pass
+    return None
+
+
+class AmharaConnector(ReceiptConnector):
+    """Connector for Amhara Bank public JSON receipt endpoint."""
 
     provider_id = "amhara"
     display_name = "Amhara Bank"
@@ -30,17 +81,16 @@ class AmharaConnector(ReceiptConnector):
             return None
         url_match = re.search(self.config["url_regex"], raw, flags=re.IGNORECASE)
         if url_match:
-            return url_match.group(1).upper(), {}
-        candidate = raw.upper()
+            return re.sub(r"[\s-]+", "", url_match.group(1)).upper(), {}
+        candidate = re.sub(r"[\s-]+", "", raw).upper()
         if self.validate_reference(candidate):
             return candidate, {}
         return None
 
     def validate_reference(self, reference: str) -> bool:
-        return bool(re.fullmatch(self.config["reference_regex"], reference.strip().upper()))
+        return bool(re.fullmatch(self.config["reference_regex"], re.sub(r"[\s-]+", "", reference).upper()))
 
     def matches_input(self, text: str) -> bool:
-        # Auto-detect from Amhara Bank URLs only (avoid colliding with CBE/BoA FT refs).
         return bool(re.search(self.config["url_regex"], text.strip(), flags=re.IGNORECASE))
 
     def parse_json(self, reference: str, payload: Any, *, response_time_ms: float | None = None) -> VerificationResult:
@@ -56,14 +106,14 @@ class AmharaConnector(ReceiptConnector):
 
         if payload.get("status") is False:
             msg = str(payload.get("message") or "").strip()
-            if any(p in msg.lower() for p in self.config.get("not_found_phrases", [])):
+            if re.fullmatch(r"invalid input\.?", msg, flags=re.IGNORECASE):
                 return VerificationResult(
                     status=VerificationStatus.NOT_FOUND,
                     provider=self.provider_id,
                     reference=reference,
                     error_code="not_found",
                     response_time_ms=response_time_ms,
-                    message=msg or "Receipt not found on Amhara Bank.",
+                    message=msg,
                 )
             return VerificationResult(
                 status=VerificationStatus.PROVIDER_ERROR,
@@ -75,63 +125,83 @@ class AmharaConnector(ReceiptConnector):
                 counts_as_provider_failure=True,
             )
 
-        data = payload.get("data")
-        if not isinstance(data, dict):
+        if payload.get("status") is not True or not isinstance(payload.get("data"), dict):
             return VerificationResult(
                 status=VerificationStatus.CHANGED_PAGE,
                 provider=self.provider_id,
                 reference=reference,
                 error_code="schema_changed",
                 response_time_ms=response_time_ms,
-                message="Amhara Bank receipt JSON missing data object.",
+                message="Amhara Bank receipt JSON missing valid status/data.",
             )
 
-        amount = parse_amount(data.get("amount") if data.get("amount") not in (None, "") else data.get("totalAmount"))
-        sender_name = data.get("debitorName")
-        sender_account = data.get("debitAccount")
-        receiver_name = data.get("creditorName") or data.get("receiverName")
-        # Note: Amhara Bank's own JS spells this key "reveiverAccount".
-        receiver_account = data.get("creditAccountId") or data.get("reveiverAccount")
-        tx_date = data.get("bookingDate")
-        ref_no = data.get("transactionReference") or data.get("referenceNo") or reference
-
-        if amount is None or not (sender_name or sender_account) or not (receiver_name or receiver_account):
-            logger.warning("Amhara parser missing required fields for %s (keys: %s)", reference, sorted(data.keys()))
+        row = payload["data"]
+        echoed_ref = re.sub(r"\s+", "", str(row.get("transactionReference") or "")).upper()
+        if not echoed_ref or echoed_ref != reference.upper():
             return VerificationResult(
                 status=VerificationStatus.CHANGED_PAGE,
                 provider=self.provider_id,
                 reference=reference,
+                error_code="reference_mismatch",
+                response_time_ms=response_time_ms,
+                message="Amhara Bank returned a different transaction reference.",
+            )
+
+        rec_status = (_clean_text(row.get("status")) or "").upper()
+        if rec_status != "MAT":
+            return VerificationResult(
+                status=VerificationStatus.CHANGED_PAGE,
+                provider=self.provider_id,
+                reference=echoed_ref,
+                raw_status=rec_status or None,
+                error_code="unknown_status",
+                response_time_ms=response_time_ms,
+                message=f"Unrecognized Amhara Bank status: {rec_status or 'missing'}.",
+            )
+
+        amount = parse_amount(row.get("amount"))
+        sender_name = _party_name(row.get("sendorName"), row.get("debitorName"))
+        sender_account = _party_account(row.get("sendorAccount"), row.get("debitAccount"))
+        receiver_name = _party_name(row.get("receiverName"), row.get("creditorName"))
+        # Amhara Bank's own API spells this key "reveiverAccount".
+        receiver_account = _party_account(row.get("reveiverAccount"), row.get("receiverAccount"), row.get("creditAccountId"))
+
+        if amount is None or amount <= 0 or not (sender_name or receiver_name or sender_account or receiver_account):
+            return VerificationResult(
+                status=VerificationStatus.CHANGED_PAGE,
+                provider=self.provider_id,
+                reference=echoed_ref,
                 error_code="schema_changed",
                 response_time_ms=response_time_ms,
-                message="Amhara Bank receipt JSON schema changed or missing fields.",
+                message="Amhara Bank receipt missing required fields.",
             )
 
         return VerificationResult(
             status=VerificationStatus.VALID,
             provider=self.provider_id,
-            reference=str(ref_no).strip(),
+            reference=echoed_ref,
             amount=amount,
-            currency=self.config.get("default_currency", "ETB"),
-            sender_name=str(sender_name).strip() if sender_name else None,
-            sender_account=str(sender_account).strip() if sender_account else None,
-            receiver_name=str(receiver_name).strip() if receiver_name else None,
-            receiver_account=str(receiver_account).strip() if receiver_account else None,
-            transaction_date=str(tx_date).strip() if tx_date else None,
-            raw_status=str(data.get("transactionType") or "").strip() or None,
+            currency=_clean_text(row.get("currencyId")) or self.config.get("default_currency", "ETB"),
+            sender_name=sender_name,
+            sender_account=sender_account,
+            receiver_name=receiver_name,
+            receiver_account=receiver_account,
+            transaction_date=_format_amhara_date(row.get("dateTime"), row.get("bookingDate")),
+            raw_status=_clean_text(row.get("transactionDesc")) or rec_status,
             response_time_ms=response_time_ms,
         ).with_masked_accounts()
 
     async def verify(self, reference: str, extra: dict[str, Any] | None = None) -> VerificationResult:
-        ref = reference.strip().upper()
+        ref = re.sub(r"[\s-]+", "", reference).upper()
         if not self.validate_reference(ref):
             return VerificationResult(
                 status=VerificationStatus.NOT_FOUND,
                 provider=self.provider_id,
                 reference=ref,
                 error_code="invalid_format",
-                message="Invalid Amhara Bank reference format.",
+                message="Invalid Amhara Bank FT reference format (e.g. FT26250AB1CD).",
             )
-        url = self.config["api_url_template"].format(reference=ref)
+        url = self.config["api_url_template"].format(reference=quote(ref, safe=""))
         t0 = time.perf_counter()
         try:
             response = await self.fetch_with_retries(url)
@@ -160,6 +230,14 @@ class AmharaConnector(ReceiptConnector):
             )
 
         logger.info("Amhara HTTP %d ref=%s elapsed=%.0fms", response.status_code, ref, elapsed_ms)
+        if response.status_code in {400, 500}:
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
+            if isinstance(body, dict) and body.get("status") is False:
+                return self.parse_json(ref, body, response_time_ms=elapsed_ms)
+
         if response.status_code == 404:
             return VerificationResult(
                 status=VerificationStatus.NOT_FOUND,

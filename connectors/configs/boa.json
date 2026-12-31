@@ -2,7 +2,7 @@
   "provider_id": "boa",
   "display_name": "Bank of Abyssinia",
   "display_name_am": "አቢሲኒያ ባንክ (BoA)",
-  "api_url_template": "https://cs.bankofabyssinia.com/api/onlineSlip/getDetails/?id={reference}",
+  "api_url_template": "https://cs.bankofabyssinia.com/api/onlineSlip/getDetails/?id={reference}{suffix}",
   "slip_url_regex": "https?://cs\\.bankofabyssinia\\.com/(?:slip/\\?trx=|api/onlineSlip/getDetails/\\?id=)([A-Za-z0-9_-]{6,40})",
   "reference_regex": "^[A-Za-z0-9_-]{8,40}$",
   "headers": {
@@ -10,53 +10,8 @@
     "Accept": "application/json, text/plain, */*"
   },
   "not_found_phrases": [
-    "invalid reference number",
-    "transaction not found",
-    "no record found",
-    "invalid transaction"
+    "invalid reference number"
   ],
-  "field_labels": {
-    "sender_name": [
-      "Payer's Name",
-      "Source Account Name",
-      "Sender Name",
-      "Payer Name"
-    ],
-    "sender_account": [
-      "Source Account",
-      "Sender Account",
-      "Debit Account",
-      "Tel."
-    ],
-    "receiver_name": [
-      "Receiver's Name",
-      "Receiver Name",
-      "Beneficiary Name",
-      "Credited Party"
-    ],
-    "receiver_account": [
-      "Receiver's Account",
-      "Receiver Account",
-      "Credit Account"
-    ],
-    "amount": [
-      "Transferred Amount",
-      "Amount",
-      "Settled Amount",
-      "Total Amount"
-    ],
-    "transaction_date": [
-      "Transaction Date",
-      "Date",
-      "Payment Date",
-      "Value Date"
-    ],
-    "reference": [
-      "Transaction Reference",
-      "Reference",
-      "Receipt No"
-    ]
-  },
   "default_currency": "ETB",
-  "notes": "Verified live 2026-12-31 (TCP 236ms, HTTP 200 JSON 1.9s, no captcha). Invalid response captured verbatim: body[0][\"Payer's Name\"] == 'Invalid reference number'. Per cheki.et bank registry, BoA onlineSlip expects {ref}{last5} — sellers should paste the full BoA slip/QR link so they never need to ask for account digits."
+  "notes": "Verified from live probe + MIT 1RB/cheki reference: onlineSlip expects {ref}{last5} (slip URL or encrypted QR carries both). Exact real keys: Source Account Name / Payer's Name, Source Account, Receiver's Name, Receiver's Account, Transferred Amount, Transaction Date, Transaction Reference, Transaction Type."
 }

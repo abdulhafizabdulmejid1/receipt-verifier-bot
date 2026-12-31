@@ -6,3 +6,5 @@ python-dotenv>=1.0,<2.0
 tzdata>=2024.1
 pillow>=10.0
 zxing-cpp>=2.2
+pypdf>=4.0,<6.0
+cryptography>=42.0

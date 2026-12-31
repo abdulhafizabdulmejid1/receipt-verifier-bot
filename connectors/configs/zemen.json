@@ -9,9 +9,6 @@
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
     "Accept": "application/pdf, application/json, */*"
   },
-  "not_found_phrases": [
-    "transaction not found",
-    "not found"
-  ],
-  "notes": "Verified live 2026-12-31 (TCP 163ms, HTTP 404 JSON 1.3s, no captcha). Invalid response captured verbatim: {\"messages\":\"Transaction not found.\",\"status\":\"404\"}. Valid response is a PDF; PDF parsing will be enabled once a real redacted sample is verified and pypdf is installed (returns CHANGED PAGE on 200 PDF instead of a false VALID)."
+  "default_currency": "ETB",
+  "notes": "Verified from live probe + MIT 1RB/cheki reference: 24-char share token ({payer_last8}{16-char ref}) returns bilingual PDF parsed via pypdf. Unknown token returns HTTP 404 JSON."
 }

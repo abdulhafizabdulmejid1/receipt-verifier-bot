@@ -1,19 +1,95 @@
 from __future__ import annotations
 
+import base64
 import logging
 import re
 import time
 from typing import Any
+from urllib.parse import quote
 
 import httpx
+
+from services.pdf_utils import MAX_PDF_BYTES, extract_pdf_text
 
 from .base import ReceiptConnector, VerificationResult, VerificationStatus, parse_amount
 
 logger = logging.getLogger(__name__)
 
+_ETHIOPIC_RE = re.compile(r"[\u1200-\u139F\u2D80-\u2DDF\uAB00-\uAB2F]+")
+_DATE_TIME_RE = re.compile(r"(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}(?::\d{2})?)")
+
+_FIELD_LABELS: list[tuple[str, str]] = sorted(
+    [
+        ("PAYER NAME", "sender_name"),
+        ("SENDER NAME", "sender_name"),
+        ("BUYER NAME", "sender_name"),
+        ("PAYER PHONE NUMBER", "sender_account"),
+        ("SENDER NUMBER", "sender_account"),
+        ("BUYER PHONE NUMBER", "sender_account"),
+        ("RECEIVER NAME", "receiver_name"),
+        ("RECEIVER BUSINESS NAME", "receiver_name"),
+        ("RECEIVER NUMBER", "receiver_account"),
+        ("RECEIVER ACCOUNT NUMBER", "receiver_account"),
+        ("RECEIVER BUSINESS NUMBER", "receiver_account"),
+        ("TRANSACTION ID", "reference"),
+        ("SERVICE FEE", "service_fee"),
+        ("+ 15% VAT", "vat"),
+        ("DISCOUNT", "discount"),
+        ("TOTAL AMOUNT IN WORDS", "stop"),
+        ("TOTAL", "total"),
+        ("PAYMENT METHOD", "stop"),
+        ("TRANSACTION TYPE", "tx_type"),
+        ("PAYMENT CHANNEL", "stop"),
+        ("PAYMENT REASON", "stop"),
+        ("TRANSACTION STATUS", "raw_status"),
+        ("SETTLED AMOUNT", "receipt_header"),
+        ("RECEIPT NO", "stop"),
+        ("PAYMENT DATE", "stop"),
+        ("BANK NAME", "stop"),
+        ("TRANSACTION INFORMATION", "stop"),
+        ("TRANSACTION DETAIL", "stop"),
+        ("SCAN TO VERIFY", "stop"),
+        ("THANK YOU", "stop"),
+    ],
+    key=lambda x: len(x[0]),
+    reverse=True,
+)
+
+
+def _split_labels(line: str) -> list[tuple[str, str]]:
+    upper = line.upper()
+    hits: list[tuple[int, int, str]] = []
+    for label, field in _FIELD_LABELS:
+        start = 0
+        while True:
+            at = upper.find(label, start)
+            if at == -1:
+                break
+            end = at + len(label)
+            start = at + 1
+            if at > 0 and upper[at - 1].isalnum() and label[0].isalnum():
+                continue
+            if end < len(upper) and upper[end].isalnum():
+                continue
+            hits.append((at, end, field))
+    hits.sort(key=lambda h: (h[0], -h[1]))
+    chosen: list[tuple[int, int, str]] = []
+    last_end = -1
+    for h in hits:
+        if h[0] < last_end:
+            continue
+        chosen.append(h)
+        last_end = h[1]
+    out: list[tuple[str, str]] = []
+    for i, (_, end, field) in enumerate(chosen):
+        nxt = chosen[i + 1][0] if i + 1 < len(chosen) else len(line)
+        val = line[end:nxt].strip(" /:|-\t")
+        out.append((field, val))
+    return out
+
 
 class MPesaConnector(ReceiptConnector):
-    """Connector for M-Pesa Ethiopia (Safaricom) public JSON receipt endpoint."""
+    """Connector for M-Pesa Ethiopia (Safaricom) PDF-in-JSON receipt endpoint."""
 
     provider_id = "mpesa"
     display_name = "M-Pesa Ethiopia"
@@ -38,14 +114,72 @@ class MPesaConnector(ReceiptConnector):
     def matches_input(self, text: str) -> bool:
         return bool(re.search(self.config["url_regex"], text.strip(), flags=re.IGNORECASE))
 
-    def _pick(self, obj: dict[str, Any], field_name: str) -> Any:
-        lower_map = {k.lower(): v for k, v in obj.items()}
-        for key in self.config.get("json_fields", {}).get(field_name, []):
-            if key in obj and obj[key] not in (None, ""):
-                return obj[key]
-            if key.lower() in lower_map and lower_map[key.lower()] not in (None, ""):
-                return lower_map[key.lower()]
-        return None
+    def parse_pdf_text(self, reference: str, raw_text: str, *, response_time_ms: float | None = None) -> VerificationResult:
+        lines: list[str] = []
+        for raw_line in raw_text.splitlines():
+            cleaned = re.sub(r"\s+", " ", _ETHIOPIC_RE.sub(" ", raw_line)).strip()
+            if cleaned:
+                lines.append(cleaned)
+
+        values: dict[str, str] = {}
+        header_date: str | None = None
+        header_settled: float | None = None
+        header_ref: str | None = None
+
+        for i, line in enumerate(lines):
+            for field, val in _split_labels(line):
+                if field == "stop":
+                    continue
+                if field == "receipt_header":
+                    candidate_row = val or (lines[i + 1] if i + 1 < len(lines) else "")
+                    dm = _DATE_TIME_RE.search(candidate_row)
+                    if dm and header_date is None:
+                        header_date = f"{dm.group(1)} {dm.group(2)}"
+                        before = candidate_row[: dm.start()].replace(" ", "").upper()
+                        if re.fullmatch(r"[A-Z0-9]{6,20}", before):
+                            header_ref = before
+                        header_settled = parse_amount(candidate_row[dm.end() :])
+                    continue
+                if val and val not in {"-", "---", "- - -", "null", "N/A"} and field not in values:
+                    values[field] = val
+
+        ref_no = (values.get("reference") or "").split()[0].upper() if values.get("reference") else (header_ref or reference)
+        total = parse_amount(values.get("total"))
+        amount = header_settled if (header_settled is not None and header_settled > 0) else total
+        sender_name = values.get("sender_name")
+        sender_account = values.get("sender_account")
+        receiver_name = values.get("receiver_name")
+        receiver_account = values.get("receiver_account")
+        if header_date is None:
+            dm = _DATE_TIME_RE.search(" ".join(lines))
+            if dm:
+                header_date = f"{dm.group(1)} {dm.group(2)}"
+
+        if amount is None or amount <= 0 or not (sender_name or sender_account or receiver_name or receiver_account):
+            logger.warning("M-Pesa PDF parser missing fields ref=%s found=%s", reference, sorted(values.keys()))
+            return VerificationResult(
+                status=VerificationStatus.CHANGED_PAGE,
+                provider=self.provider_id,
+                reference=reference,
+                error_code="schema_changed",
+                response_time_ms=response_time_ms,
+                message="M-Pesa receipt PDF could not be parsed safely.",
+            )
+
+        return VerificationResult(
+            status=VerificationStatus.VALID,
+            provider=self.provider_id,
+            reference=ref_no,
+            amount=amount,
+            currency=self.config.get("default_currency", "ETB"),
+            sender_name=sender_name,
+            sender_account=sender_account,
+            receiver_name=receiver_name,
+            receiver_account=receiver_account,
+            transaction_date=header_date,
+            raw_status=values.get("raw_status") or values.get("tx_type"),
+            response_time_ms=response_time_ms,
+        ).with_masked_accounts()
 
     def parse_json(self, reference: str, payload: Any, *, response_time_ms: float | None = None) -> VerificationResult:
         if not isinstance(payload, dict) or not payload:
@@ -74,57 +208,61 @@ class MPesaConnector(ReceiptConnector):
                 message=desc or "M-Pesa receipt not found.",
             )
 
-        if code and code not in set(self.config.get("success_codes", [])):
+        if code != "0":
             return VerificationResult(
                 status=VerificationStatus.PROVIDER_ERROR,
                 provider=self.provider_id,
                 reference=reference,
-                error_code=f"code_{code}",
+                error_code=f"code_{code or 'unknown'}",
                 response_time_ms=response_time_ms,
                 message=f"M-Pesa returned code {code}: {desc}",
                 counts_as_provider_failure=True,
             )
 
-        data = payload
-        for env_key in self.config.get("envelope_keys", []):
-            nested = payload.get(env_key)
-            if isinstance(nested, dict):
-                data = nested
-                break
-
-        amount = parse_amount(self._pick(data, "amount"))
-        sender_name = self._pick(data, "sender_name")
-        sender_account = self._pick(data, "sender_account")
-        receiver_name = self._pick(data, "receiver_name")
-        receiver_account = self._pick(data, "receiver_account")
-        tx_date = self._pick(data, "transaction_date")
-        ref_no = self._pick(data, "reference") or reference
-
-        if amount is None or not (sender_name or sender_account) or not (receiver_name or receiver_account):
-            logger.warning("M-Pesa parser missing required fields for %s (keys: %s)", reference, sorted(data.keys()))
+        b64_raw = payload.get("base64Data")
+        if not isinstance(b64_raw, str) or not b64_raw.strip():
             return VerificationResult(
                 status=VerificationStatus.CHANGED_PAGE,
                 provider=self.provider_id,
                 reference=reference,
-                error_code="schema_changed",
+                error_code="missing_pdf",
                 response_time_ms=response_time_ms,
-                message="M-Pesa receipt schema missing required fields.",
+                message="M-Pesa response did not contain base64Data PDF.",
             )
 
-        return VerificationResult(
-            status=VerificationStatus.VALID,
-            provider=self.provider_id,
-            reference=str(ref_no).strip(),
-            amount=amount,
-            currency=str(self._pick(data, "currency") or self.config.get("default_currency", "ETB")),
-            sender_name=str(sender_name).strip() if sender_name else None,
-            sender_account=str(sender_account).strip() if sender_account else None,
-            receiver_name=str(receiver_name).strip() if receiver_name else None,
-            receiver_account=str(receiver_account).strip() if receiver_account else None,
-            transaction_date=str(tx_date).strip() if tx_date else None,
-            raw_status=desc or "Success",
-            response_time_ms=response_time_ms,
-        ).with_masked_accounts()
+        try:
+            pdf_bytes = base64.b64decode(re.sub(r"\s+", "", b64_raw), validate=True)
+        except Exception:
+            return VerificationResult(
+                status=VerificationStatus.CHANGED_PAGE,
+                provider=self.provider_id,
+                reference=reference,
+                error_code="bad_base64",
+                response_time_ms=response_time_ms,
+                message="Invalid base64 PDF payload from M-Pesa.",
+            )
+
+        if len(pdf_bytes) > MAX_PDF_BYTES or not pdf_bytes.startswith(b"%PDF-"):
+            return VerificationResult(
+                status=VerificationStatus.CHANGED_PAGE,
+                provider=self.provider_id,
+                reference=reference,
+                error_code="not_pdf",
+                response_time_ms=response_time_ms,
+                message="Decoded M-Pesa payload was not a valid PDF.",
+            )
+
+        text = extract_pdf_text(pdf_bytes)
+        if not text:
+            return VerificationResult(
+                status=VerificationStatus.CHANGED_PAGE,
+                provider=self.provider_id,
+                reference=reference,
+                error_code="pdf_empty",
+                response_time_ms=response_time_ms,
+                message="Could not extract text from M-Pesa PDF.",
+            )
+        return self.parse_pdf_text(reference, text, response_time_ms=response_time_ms)
 
     async def verify(self, reference: str, extra: dict[str, Any] | None = None) -> VerificationResult:
         ref = reference.strip().upper()
@@ -136,7 +274,7 @@ class MPesaConnector(ReceiptConnector):
                 error_code="invalid_format",
                 message="Invalid M-Pesa reference format.",
             )
-        url = self.config["api_url_template"].format(reference=ref)
+        url = self.config["api_url_template"].format(reference=quote(ref, safe=""))
         t0 = time.perf_counter()
         try:
             response = await self.fetch_with_retries(url)

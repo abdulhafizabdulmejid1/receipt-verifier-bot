@@ -35,6 +35,7 @@
   "err_reason_http_other": "ያልተጠበቀ የHTTP ምላሽ ({code})",
   "err_reason_unknown": "ያልታወቀ የግንኙነት ስህተት",
   "cbe_ask_customer_link": "💡 <b>ምክር፡</b> የደንበኛውን የሂሳብ ቁጥር ማወቅ አያስፈልግዎትም። ደንበኛው ከCBE መተግበሪያው <b>ሙሉ የደረሰኝ ሊንክ (mbreciept.cbe.com.et/...)</b> እንዲልክልዎት ይጠይቁና ሊንኩን እዚህ ይለጥፉ።",
+  "provider_ask_customer_link": "💡 <b>ምክር፡</b> ለ<b>{provider}</b> ቁጥሩ ብቻ በቂ ላይሆን ይችላል። የደንበኛውን የሂሳብ ቁጥር ማወቅ አያስፈልግዎትም — ደንበኛው ከSMS ወይም ከመተግበሪያው <b>ሙሉ የደረሰኝ ሊንክ</b> ወይም <b>QR ኮድ ያለው ግልጽ ፎቶ</b> እንዲልክልዎት ይጠይቁና እዚህ ይላኩ።",
   "admin_debug_title": "🛠 <b>የአቅራቢዎች ዲባግ መረጃ (/debug)</b>\n",
   "debug_failures": "ባለፉት 5 ደቂቃዎች ስህተቶች",
   "debug_response_time": "የመጨረሻ ምላሽ ጊዜ",

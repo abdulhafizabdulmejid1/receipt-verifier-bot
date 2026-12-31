@@ -35,6 +35,7 @@
   "err_reason_http_other": "Unexpected HTTP response ({code})",
   "err_reason_unknown": "Unknown connection error",
   "cbe_ask_customer_link": "💡 <b>Tip:</b> You do not need the customer's account number. Please ask the customer to send the <b>full receipt link (mbreciept.cbe.com.et/...)</b> from their CBE app and paste it here.",
+  "provider_ask_customer_link": "💡 <b>Tip:</b> For <b>{provider}</b>, the reference number alone is not enough. You do not need the customer's account number — please ask them for the <b>full receipt link</b> from their SMS/app or a <b>clear photo containing the QR code</b>, and send it here.",
   "admin_debug_title": "🛠 <b>Provider Debug Info (/debug)</b>\n",
   "debug_failures": "Failures in last 5m",
   "debug_response_time": "Last response time",

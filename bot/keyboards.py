@@ -20,16 +20,16 @@ def main_menu_kb(lang: str) -> InlineKeyboardMarkup:
 
 
 def provider_kb(registry: ConnectorRegistry, lang: str) -> InlineKeyboardMarkup:
-    rows: list[list[InlineKeyboardButton]] = []
-    for conn in registry.all():
-        rows.append(
-            [
-                InlineKeyboardButton(
-                    text=conn.get_display_name(lang),
-                    callback_data=f"provider:{conn.provider_id}",
-                )
-            ]
+    buttons = [
+        InlineKeyboardButton(
+            text=conn.get_display_name(lang),
+            callback_data=f"provider:{conn.provider_id}",
         )
+        for conn in registry.all()
+    ]
+    rows: list[list[InlineKeyboardButton]] = [
+        buttons[i : i + 2] for i in range(0, len(buttons), 2)
+    ]
     rows.append(
         [InlineKeyboardButton(text=t(lang, "btn_autodetect"), callback_data="provider:auto")]
     )

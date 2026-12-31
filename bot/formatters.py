@@ -92,7 +92,7 @@ def format_result(
         lines.append(t(lang, "not_found_detail"))
         if res.suggest_receipt_link:
             lines.append("")
-            lines.append(t(lang, "cbe_ask_customer_link"))
+            lines.append(t(lang, "provider_ask_customer_link", provider=provider_name))
     elif res.status == VerificationStatus.PROVIDER_ERROR:
         lines.append(f"{t(lang, 'field_provider')}: <b>{provider_name}</b>")
         lines.append(f"{t(lang, 'field_reference')}: <code>{html.escape(res.reference)}</code>")
@@ -101,7 +101,7 @@ def format_result(
         lines.append(t(lang, "provider_error_detail", provider=provider_name, reason=html.escape(reason)))
         if res.suggest_receipt_link:
             lines.append("")
-            lines.append(t(lang, "cbe_ask_customer_link"))
+            lines.append(t(lang, "provider_ask_customer_link", provider=provider_name))
     elif res.status == VerificationStatus.PROVIDER_DOWN:
         lines.append(t(lang, "provider_down_detail", provider=provider_name))
     elif res.status == VerificationStatus.CHANGED_PAGE:
