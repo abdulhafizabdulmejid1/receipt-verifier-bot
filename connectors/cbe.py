@@ -229,9 +229,14 @@ class CBEConnector(ReceiptConnector):
                 message="Unexpected JSON structure from CBE.",
             )
 
-        amount = parse_amount(self._pick_field(payment, "amount"))
+        amount_raw = self._pick_field(payment, "amount")
+        amount = parse_amount(amount_raw)
         currency_raw = self._pick_field(payment, "currency")
-        currency = str(currency_raw).strip() if not self._is_empty_like(currency_raw) else self.config.get("default_currency", "ETB")
+        if self._is_empty_like(currency_raw) and isinstance(amount_raw, str):
+            cur_m = re.search(r"\b(ETB|USD|EUR|GBP)\b", amount_raw, flags=re.IGNORECASE)
+            if cur_m:
+                currency_raw = cur_m.group(1).upper()
+        currency = str(currency_raw).strip().upper() if not self._is_empty_like(currency_raw) else self.config.get("default_currency", "ETB")
         sender_name = self._pick_field(payment, "sender_name")
         sender_account = self._pick_field(payment, "sender_account")
         receiver_name = self._pick_field(payment, "receiver_name")
@@ -300,6 +305,14 @@ class CBEConnector(ReceiptConnector):
         ).with_masked_accounts()
 
     def _should_retry_response(self, response: httpx.Response) -> bool:
+        if response.status_code == 502:
+            try:
+                body = response.json()
+                msg = str(body.get("statusMessage") or body.get("message") or "").lower()
+                if "could not retrieve the transaction" in msg:
+                    return False  # CBE returns this immediately for old/unknown IDs; don't waste a retry.
+            except ValueError:
+                pass
         return response.status_code in {500, 502, 503, 504}
 
     async def verify(self, reference: str, extra: dict[str, Any] | None = None) -> VerificationResult:
@@ -379,23 +392,30 @@ class CBEConnector(ReceiptConnector):
         # Fix 2: 502/503/500/504 are PROVIDER ERROR — NEVER NOT FOUND!
         if response.status_code >= 500:
             err_detail = f"HTTP {response.status_code}"
+            err_code = f"http_{response.status_code}"
+            counts_failure = True
             try:
                 body = response.json()
                 if isinstance(body, dict):
-                    msg = body.get("statusMessage") or body.get("message")
+                    msg = str(body.get("statusMessage") or body.get("message") or "")
                     if msg:
                         err_detail = f"HTTP {response.status_code}: {msg}"
+                    if response.status_code == 502 and "could not retrieve the transaction" in msg.lower():
+                        # CBE sends this same 502 for old receipts (>~1 day) & bare/unknown IDs;
+                        # keep honest PROVIDER ERROR, show link tip, and don't trip circuit breaker DOWN.
+                        err_code = "cbe_not_returned"
+                        counts_failure = False
             except ValueError:
                 pass
             return VerificationResult(
                 status=VerificationStatus.PROVIDER_ERROR,
                 provider=self.provider_id,
                 reference=ref,
-                error_code=f"http_{response.status_code}",
+                error_code=err_code,
                 response_time_ms=elapsed_ms,
-                suggest_receipt_link=is_ft,
+                suggest_receipt_link=True,
                 message=err_detail,
-                counts_as_provider_failure=True,
+                counts_as_provider_failure=counts_failure,
             )
 
         if response.status_code != 200:

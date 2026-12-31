@@ -59,10 +59,10 @@ async def test_cbe_real_502_is_provider_error_never_not_found():
     )
     res = await conn.verify("FT26350FQCGM")
     assert res.status == VerificationStatus.PROVIDER_ERROR
-    assert res.error_code == "http_502"
-    assert res.counts_as_provider_failure is True
+    assert res.error_code == "cbe_not_returned"
+    assert res.counts_as_provider_failure is False
     assert res.suggest_receipt_link is True
-    assert attempts == 2  # initial + 1 retry on 502
+    assert attempts == 1  # CBE's structured 502 should not retry or falsely mark CBE DOWN
 
 
 @pytest.mark.asyncio

@@ -32,6 +32,7 @@
   "err_reason_connect": "Could not connect to provider server",
   "err_reason_rate_limited": "Too many requests (HTTP 429)",
   "err_reason_http_5xx": "Provider server error (HTTP {code})",
+  "err_reason_cbe_not_returned": "CBE did not return this receipt (HTTP 502) — CBE's viewer currently serves mainly recent receipts and full mbreciept.cbe.com.et links",
   "err_reason_http_other": "Unexpected HTTP response ({code})",
   "err_reason_unknown": "Unknown connection error",
   "cbe_ask_customer_link": "💡 <b>Tip:</b> You do not need the customer's account number. Please ask the customer to send the <b>full receipt link (mbreciept.cbe.com.et/...)</b> from their CBE app and paste it here.",

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import html
 import io
+import logging
 
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
@@ -18,6 +19,7 @@ from services.config import Settings
 from services.receipt_image import extract_reference_from_image
 from services.verifier import VerificationService
 
+logger = logging.getLogger(__name__)
 router = Router(name="verify")
 
 
@@ -270,11 +272,11 @@ async def cb_skip_extra(
     await callback.message.edit_text(rendered, reply_markup=main_menu_kb(user.language))
 
 
-# Receipt screenshot / photo handler: extracts QR (or optional local OCR) and ALWAYS verifies live.
-@router.message(F.photo)
-async def msg_receipt_photo(
+async def _process_receipt_image(
     message: Message,
     state: FSMContext,
+    *,
+    file_obj,
     db: Database,
     registry: ConnectorRegistry,
     verifier: VerificationService,
@@ -291,9 +293,8 @@ async def msg_receipt_photo(
     status_msg = await message.answer(t(user.language, "photo_reading"))
 
     try:
-        largest = message.photo[-1]
         buf = io.BytesIO()
-        await message.bot.download(largest, destination=buf)
+        await message.bot.download(file_obj, destination=buf)
         image_bytes = buf.getvalue()
         extracted = await asyncio.to_thread(
             extract_reference_from_image,
@@ -301,16 +302,24 @@ async def msg_receipt_photo(
             registry,
             selected_provider=selected,
         )
-    except Exception:
+    except Exception as exc:
+        logger.warning("Receipt image processing failed: %s", type(exc).__name__)
         extracted = None
 
     if extracted is None or extracted.connector is None:
+        logger.info("No QR/reference found in receipt image user=%s", user.user_id)
         await status_msg.edit_text(
             t(user.language, "photo_no_reference"),
             reply_markup=provider_kb(registry, user.language),
         )
         return
 
+    logger.info(
+        "Extracted receipt from image source=%s provider=%s ref=%s",
+        extracted.source,
+        extracted.connector.provider_id,
+        extracted.reference,
+    )
     await state.clear()
     await status_msg.edit_text(
         t(
@@ -332,6 +341,47 @@ async def msg_receipt_photo(
         await status_msg.edit_text(rendered, reply_markup=main_menu_kb(user.language))
     except Exception:
         await message.answer(rendered, reply_markup=main_menu_kb(user.language))
+
+
+# Receipt screenshot / photo handler (and image files sent as documents).
+@router.message(F.photo)
+async def msg_receipt_photo(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    registry: ConnectorRegistry,
+    verifier: VerificationService,
+    settings: Settings,
+) -> None:
+    await _process_receipt_image(
+        message,
+        state,
+        file_obj=message.photo[-1],
+        db=db,
+        registry=registry,
+        verifier=verifier,
+        settings=settings,
+    )
+
+
+@router.message(F.document, F.document.mime_type.startswith("image/"))
+async def msg_receipt_image_document(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    registry: ConnectorRegistry,
+    verifier: VerificationService,
+    settings: Settings,
+) -> None:
+    await _process_receipt_image(
+        message,
+        state,
+        file_obj=message.document,
+        db=db,
+        registry=registry,
+        verifier=verifier,
+        settings=settings,
+    )
 
 
 # Direct paste anywhere (outside FSM states): auto-detect provider from reference/URL.

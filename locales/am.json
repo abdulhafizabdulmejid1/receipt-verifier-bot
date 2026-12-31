@@ -32,6 +32,7 @@
   "err_reason_connect": "ከአቅራቢው ጋር መገናኘት አልተቻለም",
   "err_reason_rate_limited": "በጣም ብዙ ጥያቄዎች ተልከዋል (HTTP 429)",
   "err_reason_http_5xx": "የአቅራቢው ሰርቨር ስህተት (HTTP {code})",
+  "err_reason_cbe_not_returned": "CBE ይህን ደረሰኝ አልመለሰም (HTTP 502) — የCBE ገጽ በአብዛኛው የቅርብ ጊዜ ደረሰኞችን ወይም ሙሉ የmbreciept.cbe.com.et ሊንክ ብቻ ይመልሳል",
   "err_reason_http_other": "ያልተጠበቀ የHTTP ምላሽ ({code})",
   "err_reason_unknown": "ያልታወቀ የግንኙነት ስህተት",
   "cbe_ask_customer_link": "💡 <b>ምክር፡</b> የደንበኛውን የሂሳብ ቁጥር ማወቅ አያስፈልግዎትም። ደንበኛው ከCBE መተግበሪያው <b>ሙሉ የደረሰኝ ሊንክ (mbreciept.cbe.com.et/...)</b> እንዲልክልዎት ይጠይቁና ሊንኩን እዚህ ይለጥፉ።",
