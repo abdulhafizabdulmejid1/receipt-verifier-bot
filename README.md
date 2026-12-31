@@ -1,12 +1,13 @@
-# Ethiopian Payment Receipt Verifier Telegram Bot
+# Telebirr Receipt Verifier Telegram Bot
 
-A Python (`aiogram 3`) Telegram bot that helps Ethiopian sellers verify **Telebirr** and **Commercial Bank of Ethiopia (CBE)** payment receipts against the providers' public receipt pages.
+A Python (`aiogram 3`) Telegram bot that helps Ethiopian sellers verify **Telebirr** payment receipts live against Ethio Telecom's public receipt page (`https://transactioninfo.ethiotelecom.et/receipt/{reference}`).
 
+- **Input modes:** Telebirr transaction reference (e.g. `DLQ86J2P4M`), receipt URL, forwarded confirmation SMS (Amharic or English), or a photo/image document containing a Telebirr URL or in-app EMVCo QR code (decoded offline with `pillow` + `zxing-cpp` and always verified live — screenshots are never trusted without live verification).
 - **Default language:** Amharic (`am`), with an **English (`en`)** switch in Settings.
 - **Database:** SQLite via SQLAlchemy 2.0 (`users`, `subscriptions`, `checks`, `receipt_cache`, `provider_states`).
-- **Extensible connectors:** Add a new bank/wallet by dropping one `.py` file into `connectors/` (with its config in `connectors/configs/<provider>.json`).
+- **Extensible connectors:** Add another provider later by dropping one `.py` file into `connectors/` (with its config in `connectors/configs/<provider>.json`). Earlier multi-bank connectors were removed at the owner's request so the live bot stays focused on Telebirr; see [docs/providers.md](docs/providers.md) for historical notes.
 
-> **Important Step 0 finding:** See [docs/providers.md](docs/providers.md) before deploying to production. `mbreciept.cbe.com.et` (and its JSON API `/api/receipt/{id}`) was verified live, while `transactioninfo.ethiotelecom.et` timed out from the development host (likely geo-restricted to Ethiopian IPs) and no live valid reference was available during development.
+> **Network requirement:** `transactioninfo.ethiotelecom.et` blocks or times out on some consumer/foreign IPs. Deploy inside an Ethiopian data center network (verified live on **AletCloud** Background worker inside Ethio Telecom AS24757: HTTP `200`, ~1s response time, returning `Settled Amount`, `Payment date`, masked phone numbers, and `Completed`).
 
 ---
 
@@ -15,37 +16,39 @@ A Python (`aiogram 3`) Telegram bot that helps Ethiopian sellers verify **Telebi
 ```text
 receipt-verifier-bot/
 ├── bot/
-│   ├── handlers/          # start, verify, history, settings, admin
+│   ├── handlers/          # start, verify (text/SMS/QR photos), history, settings, admin
 │   ├── formatters.py      # HTML-escaped localized message formatting
 │   ├── keyboards.py       # Inline menus & settings keyboards
 │   └── states.py          # FSM states
 ├── connectors/
-│   ├── configs/           # One JSON config per provider (URLs, selectors, fields)
-│   │   ├── telebirr.json
-│   │   └── cbe.json
+│   ├── configs/
+│   │   └── telebirr.json  # URLs, regexes, table labels, exclude terms
 │   ├── base.py            # ReceiptConnector interface + retry logic
 │   ├── registry.py        # Auto-discovery + reference auto-detection
-│   ├── telebirr.py
-│   └── cbe.py
+│   └── telebirr.py        # 3-pass Telebirr HTML receipt parser
 ├── db/
 │   ├── models.py          # SQLAlchemy models
-│   └── session.py         # DB helpers (plans, cache, duplicates, stats)
+│   └── session.py         # DB helpers (plans, 24h cache, duplicates, stats)
 ├── locales/
 │   ├── am.json            # Amharic (default)
 │   └── en.json            # English
 ├── services/
-│   ├── circuit_breaker.py # 3-failure DOWN breaker + cooldown
+│   ├── cheki_fallback.py  # Optional opt-in cheki.et fallback (disabled by default)
+│   ├── circuit_breaker.py # 3 failures in 5m -> DOWN, auto-closes after 2m
 │   ├── config.py          # .env loader
 │   ├── masking.py         # Account/phone masking & log redaction
 │   ├── rate_limit.py      # Sliding-window rate limiter
-│   └── verifier.py        # Verification orchestration & seller check
+│   ├── receipt_image.py   # Offline QR + Telebirr EMVCo Base64 TLV/CRC decoder
+│   └── verifier.py        # Verification orchestration, hard timeout & seller check
 ├── docs/
-│   └── providers.md       # Step 0 real browser research findings
+│   └── providers.md       # Historical Step 0 & bank research findings
 ├── tests/
-│   ├── fixtures/          # Sample valid/invalid/changed responses
+│   ├── fixtures/          # Sample valid/invalid/changed Telebirr responses
 │   └── test_*.py
+├── Dockerfile
 ├── main.py
 ├── requirements.txt
+├── requirements-dev.txt
 ├── .env.example
 └── README.md
 ```
@@ -63,20 +66,29 @@ receipt-verifier-bot/
    # source .venv/bin/activate
 
    pip install -r requirements.txt
+   # For running tests:
+   pip install -r requirements-dev.txt
    ```
 
 2. **Configure `.env`:**
    ```bash
    cp .env.example .env
    ```
-   Edit `.env` and set:
-   - `BOT_TOKEN` — your Telegram bot token from `@BotFather`
-   - `ADMIN_IDS` — comma-separated numeric Telegram user IDs (required for `/stats`, `/grant`, `/ban`, `/unban`, `/providers`, and DOWN alerts)
+   Key variables:
+   - `BOT_TOKEN` (required) — Telegram bot token from `@BotFather`
+   - `ADMIN_IDS` — comma-separated numeric Telegram user IDs allowed to run admin commands and receive DOWN alerts
+   - `DEFAULT_LANGUAGE` — `am` (default) or `en`
+   - `HTTP_TIMEOUT_SECONDS` (`8`), `HTTP_MAX_RETRIES` (`1`), `VERIFY_HARD_TIMEOUT_SECONDS` (`20`)
+   - `CACHE_TTL_HOURS` (`24`), `FREE_DAILY_LIMIT` (`5`)
+   - `RATE_LIMIT_USER_PER_MIN` (`10`), `RATE_LIMIT_PROVIDER_PER_MIN` (`30`)
+   - `CIRCUIT_BREAKER_THRESHOLD` (`3`), `CIRCUIT_BREAKER_WINDOW_SECONDS` (`300`), `CIRCUIT_BREAKER_COOLDOWN_SECONDS` (`120`)
+   - `CHEKI_FALLBACK_ENABLED` (`false` by default) — optional fallback only on `CHANGED PAGE` / `PROVIDER ERROR`
 
 3. **Run the bot:**
    ```bash
-   python main.py
+   python -u main.py
    ```
+   When `PORT` is set by a hosting platform, `main.py` also exposes a lightweight `GET`/`HEAD` health endpoint on `0.0.0.0:$PORT`.
 
 4. **Run automated tests:**
    ```bash
@@ -85,11 +97,11 @@ receipt-verifier-bot/
 
 ---
 
-## Adding a New Bank / Wallet
+## Deploying on AletCloud
 
-1. Create `connectors/configs/<provider_id>.json` with URLs, regexes, selectors/field names, and headers.
-2. Create `connectors/<provider_id>.py` subclassing `ReceiptConnector` with `provider_id`, `display_name`, `extract_reference()`, `validate_reference()`, `matches_input()`, and `async def verify()`.
-3. `connectors/registry.py` automatically discovers it on startup—no edits needed elsewhere!
+- App Type: **Background worker** (connected to this GitHub repo; uses `Dockerfile`).
+- Set `BOT_TOKEN` and `ADMIN_IDS` in the app's **Variables** tab using `+ Add Variable`.
+- After pushing updates to `main`, click **Redeploy** in AletCloud.
 
 ---
 
@@ -102,12 +114,13 @@ Only users listed in `ADMIN_IDS` can run these commands:
 - `/ban <user_id>` — block a user from using the bot
 - `/unban <user_id>` — lift a ban
 - `/providers` — show UP/DOWN status and failure counts (with a button to reset a DOWN provider)
+- `/debug` — show recent failures, last response time, last success time, and last error
 
 ---
 
 ## Security & Privacy Notes
 
-- Never commit `.env` or share `BOT_TOKEN` publicly. If a token was shared in chat, revoke/regenerate it in `@BotFather`.
-- Account and phone numbers are masked in logs and replies (e.g. `1000****1234`, `2519****3344`).
+- Never commit `.env` or `*.db`, and never share `BOT_TOKEN` or cloud PATs in chat. Rotate any exposed token before going live to customers.
+- Account and phone numbers are masked in logs and replies (e.g. `2519****8519`, `1000****1234`).
 - The `checks` table stores only `user_id`, `reference`, `provider`, `result`, and `created_at`.
-- The `receipt_cache` table stores only masked account values and expires after 24 hours.
+- The `receipt_cache` table caches only `VALID` receipts (with `amount > 0`) using masked account values for 24 hours.

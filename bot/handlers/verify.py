@@ -87,9 +87,10 @@ async def _handle_reference_input(
     else:
         detected = registry.auto_detect(raw_text)
         if detected is None:
+            markup = main_menu_kb(user.language) if len(registry.all()) == 1 else provider_kb(registry, user.language)
             await message.answer(
                 t(user.language, "unknown_provider"),
-                reply_markup=provider_kb(registry, user.language),
+                reply_markup=markup,
             )
             return
         conn, ref, extra = detected
@@ -319,9 +320,10 @@ async def _process_receipt_image(
 
     if extracted is None or extracted.connector is None:
         logger.info("No QR/reference found in receipt image user=%s", user.user_id)
+        markup = main_menu_kb(user.language) if len(registry.all()) == 1 else provider_kb(registry, user.language)
         await status_msg.edit_text(
             t(user.language, "photo_no_reference"),
-            reply_markup=provider_kb(registry, user.language),
+            reply_markup=markup,
         )
         return
 

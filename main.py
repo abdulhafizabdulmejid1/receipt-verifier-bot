@@ -55,7 +55,6 @@ def build_dispatcher(
     registry = build_default_registry(
         timeout_seconds=settings.http_timeout_seconds,
         max_retries=settings.http_max_retries,
-        enable_legacy_endpoint=settings.cbe_enable_legacy_endpoint,
     )
     circuit_breaker = CircuitBreaker(
         db,

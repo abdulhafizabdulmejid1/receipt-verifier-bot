@@ -117,9 +117,10 @@ def _render_providers_text(
         if is_open:
             down_ids.add(conn.provider_id)
         err_part = f"\n  last_error: <code>{html.escape(st.last_error)}</code>" if st.last_error else ""
+        window_mins = max(1, circuit_breaker.window_seconds // 60)
         lines.append(
             f"• <b>{html.escape(conn.get_display_name(lang))}</b>: {badge} "
-            f"(failures in 5m: {len(recent)}/{circuit_breaker.threshold}){err_part}"
+            f"(failures in {window_mins}m: {len(recent)}/{circuit_breaker.threshold}){err_part}"
         )
     return "\n".join(lines), down_ids
 

@@ -45,7 +45,6 @@ class Settings:
     circuit_breaker_window_seconds: int = 300
     circuit_breaker_cooldown_seconds: int = 120
     app_timezone: str = "Africa/Addis_Ababa"
-    cbe_enable_legacy_endpoint: bool = False
     cheki_fallback_enabled: bool = False
     cheki_base_url: str = "https://cheki.et"
     log_level: str = "INFO"
@@ -76,7 +75,6 @@ def load_settings(env_path: Path | None = None) -> Settings:
         circuit_breaker_window_seconds=int(os.getenv("CIRCUIT_BREAKER_WINDOW_SECONDS", "300")),
         circuit_breaker_cooldown_seconds=int(os.getenv("CIRCUIT_BREAKER_COOLDOWN_SECONDS", "120")),
         app_timezone=os.getenv("APP_TIMEZONE", "Africa/Addis_Ababa").strip() or "Africa/Addis_Ababa",
-        cbe_enable_legacy_endpoint=_parse_bool(os.getenv("CBE_ENABLE_LEGACY_ENDPOINT", "false")),
         cheki_fallback_enabled=_parse_bool(os.getenv("CHEKI_FALLBACK_ENABLED", "false")),
         cheki_base_url=os.getenv("CHEKI_BASE_URL", "https://cheki.et").strip() or "https://cheki.et",
         log_level=os.getenv("LOG_LEVEL", "INFO").strip().upper() or "INFO",

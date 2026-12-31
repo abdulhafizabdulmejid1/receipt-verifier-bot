@@ -21,6 +21,17 @@ class TelebirrConnector(ReceiptConnector):
     display_name_am = "ቴሌብር (Telebirr)"
     extra_field = None
 
+    def _extract_sms_reference(self, raw: str) -> str | None:
+        pattern = self.config.get("sms_reference_regex")
+        if not pattern:
+            return None
+        for match in re.finditer(pattern, raw, flags=re.IGNORECASE):
+            candidate = match.group(1).upper()
+            # Require at least one letter and one digit to avoid false positives in free text.
+            if re.fullmatch(r"(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*[0-9])[A-Z0-9]{8,16}", candidate):
+                return candidate
+        return None
+
     def extract_reference(self, text: str) -> tuple[str, dict[str, str]] | None:
         raw = text.strip()
         if not raw:
@@ -31,6 +42,9 @@ class TelebirrConnector(ReceiptConnector):
         candidate = raw.upper()
         if self.validate_reference(candidate):
             return candidate, {}
+        sms_ref = self._extract_sms_reference(raw)
+        if sms_ref is not None:
+            return sms_ref, {}
         return None
 
     def validate_reference(self, reference: str) -> bool:
@@ -42,7 +56,9 @@ class TelebirrConnector(ReceiptConnector):
             return False
         if re.search(self.config["url_regex"], raw, flags=re.IGNORECASE):
             return True
-        return bool(re.fullmatch(self.config["autodetect_regex"], raw.upper()))
+        if re.fullmatch(self.config["autodetect_regex"], raw.upper()):
+            return True
+        return self._extract_sms_reference(raw) is not None
 
     def _normalize_label(self, text: str) -> str:
         return re.sub(r"\s+", " ", text).strip().rstrip(":").lower()

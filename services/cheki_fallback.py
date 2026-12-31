@@ -22,7 +22,7 @@ class ChekiFallbackClient:
 
     Privacy note: Disabled by default (`CHEKI_FALLBACK_ENABLED=false`).
     When enabled, it is called ONLY when a direct connector returns CHANGED PAGE
-    (for example, PDF receipts like Zemen Bank) or PROVIDER ERROR.
+    or PROVIDER ERROR.
     Never returns VALID unless cheki.et explicitly reports a verified receipt.
     """
 

@@ -7,6 +7,7 @@ import pytest
 
 from connectors.base import ReceiptConnector, VerificationResult, VerificationStatus
 from connectors.registry import ConnectorRegistry
+from db.models import utcnow
 from db.session import Database
 from services.circuit_breaker import CircuitBreaker
 from services.config import Settings
@@ -280,4 +281,37 @@ async def test_hard_timeout_never_hangs(tmp_path):
     assert out.result.status == VerificationStatus.PROVIDER_ERROR
     assert out.result.error_code == "timeout"
     assert out.result.counts_as_provider_failure is True
+    db.dispose()
+
+
+@pytest.mark.asyncio
+async def test_changed_page_records_fresh_last_error_at(tmp_path):
+    db = _make_db(tmp_path)
+    fake = FakeConnector(
+        [
+            VerificationResult(
+                status=VerificationStatus.CHANGED_PAGE,
+                provider="fake",
+                reference="FK123456",
+                error_code="schema_changed",
+                message="Layout mismatch",
+                counts_as_provider_failure=False,
+            )
+        ]
+    )
+    service = VerificationService(
+        db=db,
+        registry=ConnectorRegistry([fake]),
+        settings=Settings(free_daily_limit=10),
+    )
+    before = utcnow() - timedelta(seconds=1)
+    out = await service.verify_for_user(user_id=11, provider_id="fake", reference="FK123456")
+    assert out.result is not None
+    assert out.result.status == VerificationStatus.CHANGED_PAGE
+    st = db.get_provider_state("fake")
+    assert st.last_error == "Layout mismatch"
+    assert st.last_error_at is not None
+    assert st.last_error_at >= before
+    assert st.is_down is False
+    assert db.count_user_checks_today(11) == 0
     db.dispose()

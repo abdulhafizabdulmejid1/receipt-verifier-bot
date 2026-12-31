@@ -28,8 +28,6 @@ def _short_error_reason(lang: str, error_code: str | None) -> str:
         return t(lang, "err_reason_connect")
     if error_code == "rate_limited":
         return t(lang, "err_reason_rate_limited")
-    if error_code == "cbe_not_returned":
-        return t(lang, "err_reason_cbe_not_returned")
     if error_code in {"http_500", "http_502", "http_503", "http_504"}:
         return t(lang, "err_reason_http_5xx", code=error_code.split("_", 1)[1])
     if error_code and error_code.startswith("http_"):

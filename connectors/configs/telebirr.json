@@ -4,6 +4,7 @@
   "display_name_am": "ቴሌብር (Telebirr)",
   "receipt_url_template": "https://transactioninfo.ethiotelecom.et/receipt/{reference}",
   "url_regex": "https?://transactioninfo\\.ethiotelecom\\.et/receipt/([A-Za-z0-9]{6,20})",
+  "sms_reference_regex": "(?:transaction\\s+(?:number|no\\.?|id|ref(?:erence)?)|receipt\\s+(?:number|no\\.?|id)|invoice\\s+(?:number|no\\.?)|ref(?:erence)?\\s*(?:number|no\\.?|id)?|የግብይት\\s*ቁጥር(?:ዎ)?|የደረሰኝ\\s*ቁጥር(?:ዎ)?|መለያ\\s*ቁጥር(?:ዎ)?)\\s*(?:is|[:#=-])?\\s*([A-Z0-9]{8,16})(?![A-Z0-9])",
   "reference_regex": "^[A-Z0-9]{8,16}$",
   "autodetect_regex": "^(?!FT[A-Z0-9]{8,14}$)(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*[0-9])[A-Z0-9]{10,14}$",
   "headers": {
@@ -129,5 +130,5 @@
     ]
   },
   "default_currency": "ETB",
-  "notes": "URL and table labels are based on public documentation. Live endpoint timed out from non-Ethiopian host during Step 0 (see docs/providers.md) — must be re-confirmed from an Ethiopian IP with a real receipt."
+  "notes": "Verified live from AletCloud (Ethio Telecom data center AS24757) with real Telebirr receipts returning HTTP 200, Settled Amount, Payment date, masked payer/receiver numbers, and Completed status."
 }

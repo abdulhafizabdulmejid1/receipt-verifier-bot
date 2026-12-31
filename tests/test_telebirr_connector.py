@@ -159,3 +159,26 @@ async def test_telebirr_ignores_vat_date_and_zero_discount_amount():
     assert res.transaction_date == "26-12-2026 12:17:21"  # Payment date, NOT 01/01/2003 VAT Reg Date!
     assert res.sender_account == "2519****0001"
     assert res.receiver_account == "2519****0002"
+
+
+def test_telebirr_extracts_reference_from_forwarded_sms():
+    conn = TelebirrConnector()
+
+    en_sms = "Dear Abebe, You have transferred ETB 999.00 to Farhan. Your transaction number is DLQ86J2P4M."
+    assert conn.matches_input(en_sms) is True
+    assert conn.extract_reference(en_sms) == ("DLQ86J2P4M", {})
+
+    am_sms = "ክፍያዎ ተሳክቷል። የግብይት ቁጥርዎ DLQ86J2P4M ነው።"
+    assert conn.matches_input(am_sms) is True
+    assert conn.extract_reference(am_sms) == ("DLQ86J2P4M", {})
+
+    with_url = "Your transaction number is DLQ86J2P4M https://transactioninfo.ethiotelecom.et/receipt/DLI9QGG37B"
+    assert conn.extract_reference(with_url) == ("DLI9QGG37B", {})
+
+    # Pure words/missing refs must NOT trigger false matches.
+    noise = "Your transaction number is invalid please resend"
+    assert conn.matches_input(noise) is False
+    assert conn.extract_reference(noise) is None
+
+    # CBE-style FT codes must not auto-detect as bare Telebirr refs.
+    assert conn.matches_input("FT26350FQCGM") is False

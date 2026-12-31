@@ -9,7 +9,7 @@ from typing import Awaitable, Callable
 
 from connectors.base import ReceiptConnector, VerificationResult, VerificationStatus
 from connectors.registry import ConnectorRegistry
-from db.models import User
+from db.models import User, utcnow
 from db.session import Database
 from services.cheki_fallback import ChekiFallbackClient
 from services.circuit_breaker import CircuitBreaker
@@ -246,7 +246,7 @@ class VerificationService:
                     reference=cache_key_ref,
                     error_code="timeout",
                     response_time_ms=elapsed_ms,
-                    suggest_receipt_link=(provider_id == "cbe" and cache_key_ref.startswith("FT")),
+                    suggest_receipt_link=False,
                     message=f"Verification timed out after {hard_timeout:.0f}s.",
                     counts_as_provider_failure=True,
                 )
@@ -315,7 +315,7 @@ class VerificationService:
                     is_down=st.is_down,
                     consecutive_failures=st.consecutive_failures,
                     last_error=safe_err,
-                    last_error_at=st.updated_at,
+                    last_error_at=utcnow(),
                     last_response_time_ms=result.response_time_ms,
                     down_since=st.down_since,
                 )

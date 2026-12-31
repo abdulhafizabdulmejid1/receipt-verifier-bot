@@ -74,8 +74,8 @@ class ConnectorRegistry:
                         ref, extra = extracted
                         return conn, ref, extra
 
-        # Prefer connectors with distinctive prefixes (e.g. CBE's "FT") before generic codes.
-        for conn in sorted(ordered, key=lambda c: (0 if c.provider_id == "cbe" else 1, c.provider_id)):
+        # Check remaining connectors in deterministic priority order.
+        for conn in ordered:
             if conn.matches_input(raw):
                 extracted = conn.extract_reference(raw)
                 if extracted is not None:

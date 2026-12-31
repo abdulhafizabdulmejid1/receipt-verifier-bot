@@ -41,8 +41,8 @@ def test_registry_auto_discovers_telebirr():
 def test_seller_check_mismatch_amount_and_receiver():
     res = VerificationResult(
         status=VerificationStatus.VALID,
-        provider="cbe",
-        reference="FT26012ABCDE",
+        provider="telebirr",
+        reference="DLQ86J2P4M",
         amount=900.0,
         currency="ETB",
         receiver_name="Wrong Person",
@@ -64,8 +64,8 @@ def test_seller_check_mismatch_amount_and_receiver():
 def test_seller_check_matches_masked_account_suffix():
     res = VerificationResult(
         status=VerificationStatus.VALID,
-        provider="cbe",
-        reference="FT26012ABCDE",
+        provider="telebirr",
+        reference="DLQ86J2P4M",
         amount=1500.0,
         currency="ETB",
         receiver_name="Hamza Shop",
