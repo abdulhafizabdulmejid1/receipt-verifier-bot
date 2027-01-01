@@ -304,15 +304,26 @@ async def _process_receipt_image(
     selected = data.get("provider_id")
     status_msg = await message.answer(t(user.language, "photo_reading"))
 
+    buf = io.BytesIO()
     try:
-        buf = io.BytesIO()
         await message.bot.download(file_obj, destination=buf)
         image_bytes = buf.getvalue()
-        extracted = await asyncio.to_thread(
-            extract_reference_from_image,
-            image_bytes,
-            registry,
-            selected_provider=selected,
+    except Exception as exc:
+        logger.warning("Receipt image download failed: %s", type(exc).__name__)
+        image_bytes = b""
+    finally:
+        buf.close()
+
+    try:
+        extracted = (
+            await asyncio.to_thread(
+                extract_reference_from_image,
+                image_bytes,
+                registry,
+                selected_provider=selected,
+            )
+            if image_bytes
+            else None
         )
     except Exception as exc:
         logger.warning("Receipt image processing failed: %s", type(exc).__name__)
@@ -349,7 +360,13 @@ async def _process_receipt_image(
         reference=extracted.reference,
         extra=extracted.extra,
     )
-    rendered = format_verify_outcome(user.language, outcome, registry)
+    read_badge = t(
+        user.language,
+        "photo_read_badge",
+        source=extracted.source.upper(),
+        reference=html.escape(extracted.reference),
+    )
+    rendered = f"{read_badge}\n\n{format_verify_outcome(user.language, outcome, registry)}"
     try:
         await status_msg.edit_text(rendered, reply_markup=main_menu_kb(user.language))
     except Exception:

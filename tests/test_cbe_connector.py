@@ -168,6 +168,37 @@ def test_cbe_never_asks_seller_for_account_digits():
     assert conn.matches_input(sms) is True
     assert conn.extract_reference(sms) == ("FT26350FQCGM", {})
 
+    # ?id= variant on mbreciept.cbe.com.et
+    q1, qe1 = conn.extract_reference("https://mbreciept.cbe.com.et/?id=AbCdEf123456")
+    assert q1 == "AbCdEf123456"
+    assert qe1 == {}
+    q2, qe2 = conn.extract_reference("https://mbreciept.cbe.com.et/receipt?foo=1&id=AbCdEf123456")
+    assert q2 == "AbCdEf123456"
+    assert qe2 == {}
+    assert conn.matches_input("https://mbreciept.cbe.com.et/?id=AbCdEf123456") is True
+
+
+@pytest.mark.asyncio
+async def test_cbe_missing_date_returns_changed_page():
+    payload = {
+        "payment": {
+            "payer": "Sender",
+            "payerAccount": "1****0001",
+            "receiver": "Receiver",
+            "receiverAccount": "1****0002",
+            "amount": "999.00 ETB",
+            "dateTime": "",
+            "referenceNo": "FT26350NODATE",
+            "status": "COMPLETED",
+        }
+    }
+    conn = CBEConnector(
+        client=_make_client(lambda req: httpx.Response(200, json=payload)),
+        max_retries=0,
+    )
+    res = await conn.verify("FT26350NODATE")
+    assert res.status == VerificationStatus.CHANGED_PAGE
+
 
 @pytest.mark.asyncio
 async def test_cbe_zero_amount_returns_changed_page():

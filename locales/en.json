@@ -30,11 +30,11 @@
   "err_reason_connect": "Could not connect to provider server",
   "err_reason_rate_limited": "Too many requests (HTTP 429)",
   "err_reason_http_5xx": "Provider server error (HTTP {code})",
-  "err_reason_cbe_not_returned": "CBE did not return this receipt (HTTP 502) — CBE's viewer currently serves mainly recent receipts and full mbreciept.cbe.com.et links",
+  "err_reason_cbe_not_returned": "CBE did not return this ID (HTTP 502) — bare FT codes usually fail on mbreciept; CBE's viewer expects the full mbreciept.cbe.com.et receipt link (Receipt ID), while the legacy PDF endpoint requires the last 8 digits of the receiving account",
   "err_reason_http_other": "Unexpected HTTP response ({code})",
   "err_reason_unknown": "Unknown connection error",
-  "cbe_ask_customer_link": "💡 <b>Tip:</b> You do not need the customer's account number. Please ask the customer to send the <b>full receipt link (mbreciept.cbe.com.et/...)</b> from their CBE app and paste it here.",
-  "provider_ask_customer_link": "💡 <b>Tip:</b> For <b>{provider}</b>, the reference number alone is not enough. You do not need the customer's account number — please ask them for the <b>full receipt link</b> from their SMS/app or a <b>clear photo containing the QR code</b>, and send it here.",
+  "cbe_ask_customer_link": "💡 <b>Tip:</b> Ask the customer to share the receipt link from the CBE app and paste it here.\n(A short FT reference alone often returns HTTP 502; the legacy PDF endpoint needs the last 8 digits of the receiving account.)",
+  "provider_ask_customer_link": "💡 <b>Tip:</b> For <b>{provider}</b>, the reference number alone may not be enough. Please ask the customer for the <b>full receipt link</b> from their SMS/app or a <b>clear photo containing the QR code</b>, and send it here.",
   "admin_debug_title": "🛠 <b>Provider Debug Info (/debug)</b>\n",
   "debug_failures": "Failures in last 5m",
   "debug_response_time": "Last response time",
@@ -79,7 +79,7 @@
   "expected_receiver_cleared": "✅ Expected receiver cleared.",
   "seller_cleared": "✅ Seller check settings cleared.",
   "cancelled": "Cancelled.",
-  "help_text": "❓ <b>Help</b>\n\n1. Tap «Verify payment» or paste a reference, receipt link, forwarded SMS, or <b>QR code photo</b> directly.\n2. <b>Telebirr:</b> e.g. <code>DLQ86J2P4M</code> or a <code>transactioninfo.ethiotelecom.et</code> link.\n3. <b>CBE:</b> full <code>mbreciept.cbe.com.et/...</code> link or <code>FT...</code> code (you never need the customer's account number).\n4. Set an expected amount & receiver in Settings to automatically catch underpayments or wrong accounts (<b>MISMATCH</b>).\n5. Free plan: <b>{daily_limit}</b> checks per day.",
+  "help_text": "❓ <b>Help</b>\n\n1. Tap «Verify payment» or paste a reference, receipt link, forwarded SMS, or <b>photo (QR code or sharp screenshot)</b> directly.\n2. <b>Telebirr:</b> e.g. <code>DLQ86J2P4M</code> or a <code>transactioninfo.ethiotelecom.et</code> link.\n3. <b>CBE:</b> Ask the customer to share the receipt link (<code>mbreciept.cbe.com.et/...</code>) from the CBE app and paste it here. (A short <code>FT...</code> code alone often returns 502; the legacy PDF endpoint needs the last 8 digits of the receiving account.)\n4. Set an expected amount & receiver in Settings to automatically catch underpayments or wrong accounts (<b>MISMATCH</b>).\n5. Free plan: <b>{daily_limit}</b> checks per day.",
   "admin_only": "⛔ This command is for admins only.",
   "admin_usage_grant": "Usage: <code>/grant &lt;user_id&gt; &lt;days&gt;</code>",
   "admin_usage_ban": "Usage: <code>/ban &lt;user_id&gt;</code>",
@@ -94,5 +94,6 @@
   "provider_reset_ok": "✅ <b>{provider}</b> has been reset to UP.",
   "photo_reading": "🖼 Reading receipt image...",
   "photo_extracted_checking": "🔎 Found from image ({source}): <code>{reference}</code>\n⏳ Verifying live with <b>{provider}</b>...",
-  "photo_no_reference": "⚠️ Could not read a QR code or receipt reference from this photo.\n\n💡 <b>Note:</b> For safety, we never trust amounts printed on a screenshot alone. Please send a <b>clear photo containing the QR code</b>, the <b>transaction reference</b>, or the <b>full receipt link</b>."
+  "photo_read_badge": "📷 Read from image ({source}): <code>{reference}</code>",
+  "photo_no_reference": "⚠️ Could not read a QR code or transaction ID from this photo.\n\n💡 For safety, we never mark a payment <b>VALID</b> from a screenshot alone. Please send a <b>sharper screenshot</b>, type the <b>transaction ID</b>, or for CBE ask the customer to share the <b>receipt link from the CBE app</b>."
 }

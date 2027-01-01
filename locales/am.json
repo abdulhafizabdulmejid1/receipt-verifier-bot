@@ -30,11 +30,11 @@
   "err_reason_connect": "ከአቅራቢው ጋር መገናኘት አልተቻለም",
   "err_reason_rate_limited": "በጣም ብዙ ጥያቄዎች ተልከዋል (HTTP 429)",
   "err_reason_http_5xx": "የአቅራቢው ሰርቨር ስህተት (HTTP {code})",
-  "err_reason_cbe_not_returned": "CBE ይህን ደረሰኝ አልመለሰም (HTTP 502) — የCBE ገጽ በአብዛኛው የቅርብ ጊዜ ደረሰኞችን ወይም ሙሉ የmbreciept.cbe.com.et ሊንክ ብቻ ይመልሳል",
+  "err_reason_cbe_not_returned": "CBE ይህን መለያ አልመለሰም (HTTP 502) — የFT ቁጥር ብቻውን አብዛኛውን ጊዜ አይሰራም፤ የCBE ገጽ ሙሉ የmbreciept.cbe.com.et ሊንክ (Receipt ID) ይፈልጋል፣ የድሮው የPDF ገጽ ደግሞ የተቀባዩን ሂሳብ የመጨረሻ 8 አሃዞች ይፈልጋል",
   "err_reason_http_other": "ያልተጠበቀ የHTTP ምላሽ ({code})",
   "err_reason_unknown": "ያልታወቀ የግንኙነት ስህተት",
-  "cbe_ask_customer_link": "💡 <b>ምክር፡</b> የደንበኛውን የሂሳብ ቁጥር ማወቅ አያስፈልግዎትም። ደንበኛው ከCBE መተግበሪያው <b>ሙሉ የደረሰኝ ሊንክ (mbreciept.cbe.com.et/...)</b> እንዲልክልዎት ይጠይቁና ሊንኩን እዚህ ይለጥፉ።",
-  "provider_ask_customer_link": "💡 <b>ምክር፡</b> ለ<b>{provider}</b> ቁጥሩ ብቻ በቂ ላይሆን ይችላል። የደንበኛውን የሂሳብ ቁጥር ማወቅ አያስፈልግዎትም — ደንበኛው ከSMS ወይም ከመተግበሪያው <b>ሙሉ የደረሰኝ ሊንክ</b> ወይም <b>QR ኮድ ያለው ግልጽ ፎቶ</b> እንዲልክልዎት ይጠይቁና እዚህ ይላኩ።",
+  "cbe_ask_customer_link": "💡 <b>ምክር፡</b> ደንበኛው ከCBE መተግበሪያው የደረሰኝ ሊንኩን እንዲልክልዎት ይጠይቁና ሊንኩን እዚህ ይለጥፉ።\n(የFT ቁጥር ብቻውን ከ502 ስህተት ጋር ሊመለስ ይችላል፤ የድሮው የPDF ገጽ የተቀባዩን ሂሳብ የመጨረሻ 8 አሃዞች ይፈልጋል።)",
+  "provider_ask_customer_link": "💡 <b>ምክር፡</b> ለ<b>{provider}</b> ቁጥሩ ብቻ በቂ ላይሆን ይችላል። ደንበኛው ከSMS ወይም ከመተግበሪያው <b>ሙሉ የደረሰኝ ሊንክ</b> ወይም <b>QR ኮድ ያለው ግልጽ ፎቶ</b> እንዲልክልዎት ይጠይቁና እዚህ ይላኩ።",
   "admin_debug_title": "🛠 <b>የአቅራቢዎች ዲባግ መረጃ (/debug)</b>\n",
   "debug_failures": "ባለፉት 5 ደቂቃዎች ስህተቶች",
   "debug_response_time": "የመጨረሻ ምላሽ ጊዜ",
@@ -79,7 +79,7 @@
   "expected_receiver_cleared": "✅ የሚጠበቅ ተቀባይ ተሰርዟል።",
   "seller_cleared": "✅ የሻጭ ፍተሻ ቅንብሮች ተሰርዘዋል።",
   "cancelled": "ተሰርዟል።",
-  "help_text": "❓ <b>እርዳታ</b>\n\n1. «ክፍያ አረጋግጥ» ይጫኑ ወይም የመለያ ቁጥር / ሊንክ / የSMS መልዕክት / <b>QR ኮድ ያለው ፎቶ</b> በቀጥታ ይላኩ።\n2. <b>ቴሌብር፡</b> ለምሳሌ <code>DLQ86J2P4M</code> ወይም <code>transactioninfo.ethiotelecom.et</code> ሊንክ።\n3. <b>CBE፡</b> ሙሉ የ<code>mbreciept.cbe.com.et/...</code> ሊንክ ወይም <code>FT...</code> ቁጥር (የደንበኛውን ሂሳብ ቁጥር ማወቅ አያስፈልግም)።\n4. በ«ቅንብሮች» ውስጥ የሚጠበቅ መጠንና ተቀባይ ካስቀመጡ ልዩነት ካለ ቦቱ <b>MISMATCH</b> ብሎ ያሳይዎታል።\n5. ነጻ እቅድ፡ በቀን <b>{daily_limit}</b> ፍተሻዎች።",
+  "help_text": "❓ <b>እርዳታ</b>\n\n1. «ክፍያ አረጋግጥ» ይጫኑ ወይም የመለያ ቁጥር / ሊንክ / የSMS መልዕክት / <b>ፎቶ (QR ወይም ግልጽ ስክሪንሾት)</b> በቀጥታ ይላኩ።\n2. <b>ቴሌብር፡</b> ለምሳሌ <code>DLQ86J2P4M</code> ወይም <code>transactioninfo.ethiotelecom.et</code> ሊንክ።\n3. <b>CBE፡</b> ደንበኛው ከCBE መተግበሪያው የደረሰኝ ሊንኩን (<code>mbreciept.cbe.com.et/...</code>) እንዲልክልዎት ይጠይቁና ሊንኩን እዚህ ይለጥፉ። (አጭር <code>FT...</code> ቁጥር ብቻውን አብዛኛውን ጊዜ 502 ይመልሳል፤ የድሮው የPDF ገጽ የተቀባዩን ሂሳብ የመጨረሻ 8 አሃዞች ይፈልጋል።)\n4. በ«ቅንብሮች» ውስጥ የሚጠበቅ መጠንና ተቀባይ ካስቀመጡ ልዩነት ካለ ቦቱ <b>MISMATCH</b> ብሎ ያሳይዎታል።\n5. ነጻ እቅድ፡ በቀን <b>{daily_limit}</b> ፍተሻዎች።",
   "admin_only": "⛔ ይህ ትዕዛዝ ለአስተዳዳሪዎች ብቻ ነው።",
   "admin_usage_grant": "አጠቃቀም፡ <code>/grant &lt;user_id&gt; &lt;days&gt;</code>",
   "admin_usage_ban": "አጠቃቀም፡ <code>/ban &lt;user_id&gt;</code>",
@@ -94,5 +94,6 @@
   "provider_reset_ok": "✅ <b>{provider}</b> ወደ UP ተመልሷል።",
   "photo_reading": "🖼 ምስሉን በማንበብ ላይ...",
   "photo_extracted_checking": "🔎 ከምስሉ ({source}) መለያ ተገኝቷል፡ <code>{reference}</code>\n⏳ አሁን ከ<b>{provider}</b> ጋር በቀጥታ በማረጋገጥ ላይ...",
-  "photo_no_reference": "⚠️ ከዚህ ፎቶ የደረሰኝ QR ኮድ ወይም መለያ ቁጥር ማንበብ አልተቻለም።\n\n💡 <b>ማሳሰቢያ፡</b> ለደህንነት ሲባል የፎቶውን ጽሑፍ ብቻ አናምንም። እባክዎ <b>QR ኮድ ያለው ግልጽ ፎቶ</b>፣ <b>የግብይት መለያ ቁጥር (Reference)</b> ወይም <b>ሙሉ የደረሰኝ ሊንክ</b> ይላኩ።"
+  "photo_read_badge": "📷 ከምስሉ የተነበበ ({source}): <code>{reference}</code>",
+  "photo_no_reference": "⚠️ ከዚህ ፎቶ የQR ኮድ ወይም የግብይት መለያ ቁጥር ማንበብ አልተቻለም።\n\n💡 ለደህንነት ሲባል ከፎቶው ብቻ <b>VALID</b> አንልም። እባክዎ <b>የበለጠ ግልጽ ስክሪንሾት</b>፣ <b>የግብይት መለያ ቁጥሩን በጽሑፍ</b>፣ ወይም ለCBE <b>ከCBE መተግበሪያው የተላከ የደረሰኝ ሊንክ</b> ይላኩ።"
 }

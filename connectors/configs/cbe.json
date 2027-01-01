@@ -5,8 +5,9 @@
   "api_url_template": "https://mbreciept.cbe.com.et/api/receipt/{reference}",
   "viewer_url_template": "https://mbreciept.cbe.com.et/{reference}",
   "legacy_pdf_url_template": "https://apps.cbe.com.et:100/?id={reference}{account_last8}",
-  "url_regex": "https?://mbreci?e?pt\\.cbe\\.com\\.et/(?:api/receipt/)?([A-Za-z0-9_-]{6,64})",
-  "legacy_url_regex": "https?://apps\\.cbe\\.com\\.et(?::100)?/\\?id=(FT[A-Za-z0-9]{8,14}?)(\\d{8})?(?![A-Za-z0-9])",
+  "url_regex": "https?://mbreci?e?pt\\.cbe\\.com\\.et/(?:api/receipt/)?([A-Za-z0-9_-]{6,64})(?![A-Za-z0-9_-])",
+  "query_url_regex": "https?://mbreci?e?pt\\.cbe\\.com\\.et/[^\\s\"']*\\?[^\\s\"']*\\bid=([A-Za-z0-9_-]{6,64})",
+  "legacy_url_regex": "https?://apps\\.cbe\\.com\\.et(?::100)?/\\?[^\\s\"']*\\bid=(FT[A-Za-z0-9]{8,14}?)(\\d{8})?(?![A-Za-z0-9])",
   "ft_reference_regex": "^FT[A-Z0-9]{8,14}$",
   "ft_with_account_regex": "^(FT[A-Z0-9]{8,14})[-_ ]?(\\d{8})$",
   "reference_regex": "^[A-Za-z0-9_-]{8,64}$",
@@ -121,5 +122,5 @@
     }
   ],
   "default_currency": "ETB",
-  "notes": "Schema extracted directly from CBE's live public viewer bundle (https://mbreciept.cbe.com.et/_nuxt/LoI3fl8i.js) on 2026-12-31. HTTP 502 'Could not retrieve the transaction' is treated honestly as PROVIDER ERROR (never NOT FOUND). HTTP 404/400 from CBE's own error handler maps to NOT FOUND."
+  "notes": "Verified directly from CBE's live Nuxt bundle (https://mbreciept.cbe.com.et/_nuxt/LoI3fl8i.js) on 2027-01-01: viewer reads route.params.id and calls GET /api/receipt/{id} with no suffix or query param. Bare FT26350FQCGM and FT26350FQCGM+8digits all returned HTTP 502 'Could not retrieve the transaction'. Modern mbreciept.cbe.com.et/<RECEIPT_ID> links use an opaque Receipt ID token (no account digits needed); older FT references on apps.cbe.com.et:100 require FT + last 8 digits of the receiving account (endpoint currently timed out from dev host)."
 }

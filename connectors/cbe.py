@@ -36,12 +36,8 @@ class CBEConnector(ReceiptConnector):
         super().__init__(**kwargs)
         self.enable_legacy_endpoint = enable_legacy_endpoint
 
-    def extract_reference(self, text: str) -> tuple[str, dict[str, str]] | None:
-        raw = text.strip()
-        if not raw:
-            return None
-
-        # 1. Legacy apps.cbe.com.et URL (may embed FT + last 8 account digits)
+    def _extract_url_id(self, raw: str) -> tuple[str, dict[str, str]] | None:
+        # 1. Legacy apps.cbe.com.et URL (may embed FT + last 8 account digits in ?id=...)
         legacy_match = re.search(self.config["legacy_url_regex"], raw, flags=re.IGNORECASE)
         if legacy_match:
             ref = legacy_match.group(1).upper()
@@ -50,29 +46,48 @@ class CBEConnector(ReceiptConnector):
                 extra["account_last8"] = legacy_match.group(2)
             return ref, extra
 
-        # 2. Modern mbreciept.cbe.com.et share URL (preserve exact token case)
+        # 2. Modern mbreciept.cbe.com.et URL variant with ?id=... (any parameter order)
+        query_pat = self.config.get("query_url_regex")
+        if query_pat:
+            q_match = re.search(query_pat, raw, flags=re.IGNORECASE)
+            if q_match:
+                return q_match.group(1), {}
+
+        # 3. Modern mbreciept.cbe.com.et/<RECEIPT_ID> or /api/receipt/<RECEIPT_ID> (preserve exact case)
         url_match = re.search(self.config["url_regex"], raw, flags=re.IGNORECASE)
         if url_match:
-            return url_match.group(1), {}
+            token = url_match.group(1)
+            if token.lower() not in {"api", "receipt", "_nuxt"}:
+                return token, {}
+        return None
 
-        # 3. Combined FT reference + 8 account digits (if already pasted together)
+    def extract_reference(self, text: str) -> tuple[str, dict[str, str]] | None:
+        raw = text.strip()
+        if not raw:
+            return None
+
+        url_hit = self._extract_url_id(raw)
+        if url_hit is not None:
+            return url_hit
+
+        # 4. Combined FT reference + 8 account digits (if already pasted together)
         combined = re.fullmatch(self.config["ft_with_account_regex"], raw.upper())
         if combined:
             return combined.group(1), {"account_last8": combined.group(2)}
 
-        # 4. Raw FT reference
+        # 5. Raw FT reference
         upper = raw.upper()
         if re.fullmatch(self.config["ft_reference_regex"], upper):
             return upper, {}
 
-        # 5. Forwarded CBE SMS containing an FT reference without a URL
+        # 6. Forwarded CBE SMS containing an FT reference without a URL
         sms_ft = re.search(r"\b(FT[A-Z0-9]{8,14})\b", raw, flags=re.IGNORECASE)
         if sms_ft:
             candidate = sms_ft.group(1).upper()
             if re.search(r"\d", candidate[2:]):
                 return candidate, {}
 
-        # 6. Direct receipt ID token (when user selected CBE)
+        # 7. Direct receipt ID token (when user selected CBE)
         if self.validate_reference(raw):
             return raw, {}
         return None
@@ -84,9 +99,7 @@ class CBEConnector(ReceiptConnector):
         raw = text.strip()
         if not raw:
             return False
-        if re.search(self.config["url_regex"], raw, flags=re.IGNORECASE):
-            return True
-        if re.search(self.config["legacy_url_regex"], raw, flags=re.IGNORECASE):
+        if self._extract_url_id(raw) is not None:
             return True
         upper = raw.upper()
         if re.fullmatch(self.config["ft_reference_regex"], upper):
@@ -262,7 +275,19 @@ class CBEConnector(ReceiptConnector):
         has_sender = (not self._is_empty_like(sender_name)) or (not self._is_empty_like(sender_account))
         has_receiver = (not self._is_empty_like(receiver_name)) or (not self._is_empty_like(receiver_account))
 
-        if amount is None or amount <= 0 or not has_sender or not has_receiver:
+        state, display_status = self._evaluate_cbe_status(payment)
+        if state == "failed":
+            return VerificationResult(
+                status=VerificationStatus.NOT_FOUND,
+                provider=self.provider_id,
+                reference=str(ref_no or reference).strip(),
+                raw_status=display_status,
+                error_code="tx_failed",
+                response_time_ms=response_time_ms,
+                message=f"Transaction failed ({display_status}).",
+            )
+
+        if amount is None or amount <= 0 or not has_sender or not has_receiver or self._is_empty_like(tx_date):
             logger.warning(
                 "CBE parser missing required fields for %s (keys: %s)",
                 reference,
@@ -277,17 +302,6 @@ class CBEConnector(ReceiptConnector):
                 message="CBE receipt JSON schema changed or missing required fields.",
             )
 
-        state, display_status = self._evaluate_cbe_status(payment)
-        if state == "failed":
-            return VerificationResult(
-                status=VerificationStatus.NOT_FOUND,
-                provider=self.provider_id,
-                reference=str(ref_no or reference).strip(),
-                raw_status=display_status,
-                error_code="tx_failed",
-                response_time_ms=response_time_ms,
-                message=f"Transaction failed ({display_status}).",
-            )
         if state == "unknown":
             return VerificationResult(
                 status=VerificationStatus.CHANGED_PAGE,
