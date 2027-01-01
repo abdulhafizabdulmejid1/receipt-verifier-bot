@@ -1,0 +1,14 @@
+{
+  "provider_id": "bunna",
+  "display_name": "Bunna Bank",
+  "display_name_am": "ቡና ባንክ (Bunna)",
+  "api_url_template": "https://online.bunnabanksc.com/st_backend/api/v1/advice?data={reference}",
+  "url_regex": "https?://online\\.bunnabanksc\\.com/(?:receipt/)?#/?(?:receipt(?:-v2)?/)?([A-Za-z0-9%=_+/\\-]{16,256})",
+  "reference_regex": "^[A-Za-z0-9%=_+/\\-]{16,256}$",
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "application/json"
+  },
+  "default_currency": "ETB",
+  "notes": "Verified from live probe + MIT 1RB/cheki reference: real keys are receipt.{drAccountName, drAccount, crAccountName, crAccount, amount, currency, tranDate, tranId, typeOfService}. Requires full receipt link/QR token."
+}

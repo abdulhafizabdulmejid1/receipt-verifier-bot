@@ -48,8 +48,22 @@ class ConnectorRegistry:
         return self._connectors.get(provider_id)
 
     def all(self) -> list[ReceiptConnector]:
-        # Deterministic ordering: top Ethiopian wallets/banks first, then any added providers alphabetically.
-        priority = {"telebirr": 0, "cbe": 1}
+        # Deterministic ordering: verified/most common Ethiopian providers first.
+        priority = {
+            "telebirr": 0,
+            "cbe": 1,
+            "awash": 2,
+            "boa": 3,
+            "dashen": 4,
+            "mpesa": 5,
+            "amhara": 6,
+            "bunna": 7,
+            "zemen": 8,
+            "wegagen": 9,
+            "abay": 10,
+            "siinqee": 11,
+            "zamzam": 12,
+        }
         return sorted(
             self._connectors.values(),
             key=lambda c: (priority.get(c.provider_id, 100), c.provider_id),
@@ -63,12 +77,12 @@ class ConnectorRegistry:
         raw = text.strip()
         if not raw:
             return None
-        # Check URL-bearing matches first (most specific), then format matches.
+        # Check URL-bearing matches first (ONLY connectors whose URL regex actually matches).
         has_url = "http://" in raw.lower() or "https://" in raw.lower() or ".et/" in raw.lower()
         ordered = self.all()
         if has_url:
             for conn in ordered:
-                if conn.matches_input(raw):
+                if conn.has_receipt_url(raw):
                     extracted = conn.extract_reference(raw)
                     if extracted is not None:
                         ref, extra = extracted

@@ -26,7 +26,13 @@ def test_redact_accounts_in_log_text():
 
 def test_registry_auto_discovers_telebirr_and_cbe():
     reg = build_default_registry()
-    assert reg.ids() == ["telebirr", "cbe"]
+    assert reg.ids()[:2] == ["telebirr", "cbe"]
+    assert len(reg.ids()) == 13
+    assert reg.get("cbe").input_mode == "link_only"
+    assert reg.get("awash").input_mode == "link_only"
+    assert reg.get("telebirr").input_mode == "link_or_id"
+    assert reg.get("cbe").has_receipt_url("https://mbreciept.cbe.com.et/AbCdEf123456") is True
+    assert reg.get("cbe").has_receipt_url("FT26350FQCGM") is False
 
     # Telebirr URL & ref
     conn, ref, _ = reg.auto_detect("https://transactioninfo.ethiotelecom.et/receipt/DLQ86J2P4M")

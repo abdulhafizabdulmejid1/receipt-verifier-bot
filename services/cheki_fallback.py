@@ -15,6 +15,11 @@ logger = logging.getLogger(__name__)
 _BANK_ID_MAP = {
     "telebirr": "telebirr",
     "cbe": "cbe",
+    "mpesa": "mpesa",
+    "amhara": "amhara",
+    "dashen": "dashen",
+    "siinqee": "siinqee",
+    "zamzam": "zamzam",
 }
 
 

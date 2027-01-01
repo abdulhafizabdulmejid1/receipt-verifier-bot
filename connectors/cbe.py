@@ -30,6 +30,12 @@ class CBEConnector(ReceiptConnector):
     provider_id = "cbe"
     display_name = "CBE"
     display_name_am = "የኢትዮጵያ ንግድ ባንክ (CBE)"
+    input_mode = "link_only"
+    short_label = "CBE"
+    short_label_am = "CBE"
+    input_example = "https://mbreciept.cbe.com.et/<ReceiptID>"
+    input_note = "Link only: ask the customer to share the full receipt link from the CBE app. A bare FT code alone usually returns HTTP 502 (the legacy PDF page needs the last 8 digits of the receiving account)."
+    input_note_am = "ሊንክ ብቻ፡ ደንበኛው ከCBE መተግበሪያው ሙሉ የደረሰኝ ሊንኩን እንዲልክልዎት ይጠይቁና እዚህ ይለጥፉ። አጭር FT ቁጥር ብቻውን አብዛኛውን ጊዜ 502 ይመልሳል።"
     extra_field = None  # Never prompt seller for customer account digits.
 
     def __init__(self, *, enable_legacy_endpoint: bool = False, **kwargs: Any):
@@ -80,12 +86,13 @@ class CBEConnector(ReceiptConnector):
         if re.fullmatch(self.config["ft_reference_regex"], upper):
             return upper, {}
 
-        # 6. Forwarded CBE SMS containing an FT reference without a URL
-        sms_ft = re.search(r"\b(FT[A-Z0-9]{8,14})\b", raw, flags=re.IGNORECASE)
-        if sms_ft:
-            candidate = sms_ft.group(1).upper()
-            if re.search(r"\d", candidate[2:]):
-                return candidate, {}
+        # 6. Forwarded CBE SMS containing an FT reference without another bank's URL
+        if "http://" not in raw.lower() and "https://" not in raw.lower():
+            sms_ft = re.search(r"\b(FT[A-Z0-9]{8,14})\b", raw, flags=re.IGNORECASE)
+            if sms_ft:
+                candidate = sms_ft.group(1).upper()
+                if re.search(r"\d", candidate[2:]):
+                    return candidate, {}
 
         # 7. Direct receipt ID token (when user selected CBE)
         if self.validate_reference(raw):
@@ -106,9 +113,10 @@ class CBEConnector(ReceiptConnector):
             return True
         if re.fullmatch(self.config["ft_with_account_regex"], upper):
             return True
-        sms_ft = re.search(r"\b(FT[A-Z0-9]{8,14})\b", raw, flags=re.IGNORECASE)
-        if sms_ft and re.search(r"\d", sms_ft.group(1)[2:]):
-            return True
+        if "http://" not in raw.lower() and "https://" not in raw.lower():
+            sms_ft = re.search(r"\b(FT[A-Z0-9]{8,14})\b", raw, flags=re.IGNORECASE)
+            if sms_ft and re.search(r"\d", sms_ft.group(1)[2:]):
+                return True
         return False
 
     def needs_extra_field(self, reference: str, extra: dict[str, Any] | None = None) -> bool:

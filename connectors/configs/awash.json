@@ -1,0 +1,23 @@
+{
+  "provider_id": "awash",
+  "display_name": "Awash Bank",
+  "display_name_am": "አዋሽ ባንክ (Awash)",
+  "receipt_url_template": "https://awashpay.awashbank.com:8225/-{reference}",
+  "url_regex": "https?://awashpay\\.awashbank\\.com:8225/-?([A-Za-z0-9_-]{4,64})",
+  "reference_regex": "^[A-Za-z0-9_-]{4,64}$",
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,*/*;q=0.8"
+  },
+  "not_found_phrases": [
+    "invalid receipt id",
+    "mistmatch / invalid receipt id",
+    "mismatch / invalid receipt id",
+    "receipt not found",
+    "invalid receipt",
+    "not found",
+    "no record"
+  ],
+  "default_currency": "ETB",
+  "notes": "Verified from live probe + MIT 1RB/cheki reference: AwashPay requires the full share token from the SMS link (e.g. -2KDL95XE81-4U0000). A bare numeric Transaction ID (like 261227100913336) cannot open the receipt and always returns 'Invalid receipt id'."
+}

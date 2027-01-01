@@ -196,3 +196,31 @@ def format_settings_text(lang: str, user: User, db: Database, daily_limit: int) 
         amount=html.escape(amount_label),
         receiver=receiver_label,
     )
+
+
+def format_banks_guide(lang: str, registry: ConnectorRegistry) -> str:
+    """List every supported bank grouped clearly by required input mode (Link only / Link or ID / etc.)."""
+    groups: list[tuple[str, str]] = [
+        ("link_only", "banks_group_link_only"),
+        ("link_or_id", "banks_group_link_or_id"),
+        ("id_only", "banks_group_id_only"),
+        ("qr_only", "banks_group_qr_only"),
+    ]
+    all_conns = registry.all()
+    lines = [t(lang, "banks_guide_title"), ""]
+    for mode, header_key in groups:
+        members = [c for c in all_conns if c.input_mode == mode]
+        if not members:
+            continue
+        lines.append(t(lang, header_key))
+        for conn in members:
+            name = html.escape(conn.get_display_name(lang))
+            badge = html.escape(conn.get_mode_badge(lang))
+            example = html.escape(conn.input_example) if conn.input_example else ""
+            if example:
+                lines.append(f"• <b>{name}</b> ({badge})\n  <code>{example}</code>")
+            else:
+                lines.append(f"• <b>{name}</b> ({badge})")
+        lines.append("")
+    lines.append(t(lang, "banks_guide_footer"))
+    return "\n".join(lines)

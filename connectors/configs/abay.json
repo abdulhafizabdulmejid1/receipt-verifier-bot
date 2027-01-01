@@ -1,0 +1,14 @@
+{
+  "provider_id": "abay",
+  "display_name": "Abay Bank",
+  "display_name_am": "አባይ ባንክ (Abay)",
+  "receipt_url_template": "https://abaymobile.com.et/info/{reference}",
+  "url_regex": "https?://abaymobile\\.com\\.et/(?:info|download-pdf|download-png|vat)/([A-Za-z0-9]{27})",
+  "reference_regex": "^[A-Z0-9]{16}\\d{11}$",
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,*/*;q=0.8"
+  },
+  "default_currency": "ETB",
+  "notes": "Verified from MIT 1RB/cheki reference: requires the 27-char token from abaymobile.com.et/info/{token} (16-char reference + 11 digits). Unknown token returns HTTP 404."
+}

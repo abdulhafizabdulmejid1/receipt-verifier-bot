@@ -1,0 +1,14 @@
+{
+  "provider_id": "amhara",
+  "display_name": "Amhara Bank",
+  "display_name_am": "አማራ ባንክ (Amhara)",
+  "api_url_template": "https://transaction.amharabank.com.et/{reference}",
+  "url_regex": "https?://(?:receipt|transaction)\\.amharabank\\.com\\.et/(?:\\?trx=|#/)?([A-Za-z0-9_-]{8,32})",
+  "reference_regex": "^FT\\d{5}[A-Z0-9]{5}$",
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "application/json"
+  },
+  "default_currency": "ETB",
+  "notes": "Verified from live bundle + MIT 1RB/cheki reference: checks status=='MAT', skips 'A2A Transfer' settlement & 'ETB...' suspense accounts, parses YYMMDDHHMM dateTime, enforces echoed transactionReference match, maps 'Invalid input.' -> NOT FOUND and 500/400 service errors -> PROVIDER ERROR."
+}

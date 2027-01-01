@@ -106,6 +106,13 @@ class ReceiptConnector(ABC):
     provider_id: str = ""
     display_name: str = ""
     display_name_am: str = ""
+    # "link_only" | "link_or_id" | "id_only" | "qr_only"
+    input_mode: str = "link_only"
+    short_label: str = ""
+    short_label_am: str = ""
+    input_example: str = ""
+    input_note: str = ""
+    input_note_am: str = ""
     extra_field: ExtraFieldSpec | None = None
     DEFAULT_CONFIG: dict[str, Any] = {}
 
@@ -139,6 +146,37 @@ class ReceiptConnector(ABC):
         if lang == "am" and self.display_name_am:
             return self.display_name_am
         return self.display_name or self.provider_id.upper()
+
+    def get_short_label(self, lang: str = "am") -> str:
+        if lang == "am" and self.short_label_am:
+            return self.short_label_am
+        return self.short_label or self.get_display_name(lang)
+
+    def get_input_note(self, lang: str = "am") -> str:
+        if lang == "am" and self.input_note_am:
+            return self.input_note_am
+        return self.input_note
+
+    def get_mode_badge(self, lang: str = "am") -> str:
+        labels = {
+            "link_only": ("ሊንክ ብቻ", "Link only"),
+            "link_or_id": ("ሊንክ/ቁጥር", "Link/ID"),
+            "id_only": ("ቁጥር ብቻ", "ID only"),
+            "qr_only": ("QR ብቻ", "QR only"),
+        }
+        am, en = labels.get(self.input_mode, ("ሊንክ ብቻ", "Link only"))
+        return am if lang == "am" else en
+
+    def has_receipt_url(self, text: str) -> bool:
+        """Return True if raw user text contains a URL matching this connector's link pattern(s)."""
+        raw = (text or "").strip()
+        if not raw:
+            return False
+        for key in ("url_regex", "query_url_regex", "slip_url_regex", "legacy_url_regex"):
+            pat = self.config.get(key)
+            if pat and re.search(pat, raw, flags=re.IGNORECASE):
+                return True
+        return False
 
     @abstractmethod
     def extract_reference(self, text: str) -> tuple[str, dict[str, str]] | None:

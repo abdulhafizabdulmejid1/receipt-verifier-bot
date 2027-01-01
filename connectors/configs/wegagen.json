@@ -1,0 +1,14 @@
+{
+  "provider_id": "wegagen",
+  "display_name": "Wegagen Bank",
+  "display_name_am": "ወጋገን ባንክ (Wegagen)",
+  "api_url_template": "https://transinfo.wegagenbanksc.com.et:8011/sms_wega/txn/{reference}",
+  "url_regex": "https?://transinfo\\.wegagenbanksc\\.com\\.et(?::8183|:8011)/(?:\\?id=|sms_wega/txn/)([A-Za-z0-9]{24})",
+  "reference_regex": "^[A-Za-z0-9]{24}$",
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "application/json"
+  },
+  "default_currency": "ETB",
+  "notes": "Verified from MIT 1RB/cheki reference: requires the 24-char share ID from transinfo.wegagenbanksc.com.et:8183/?id={id}. Unknown ID returns HTTP 200 text 'Transaction not found in Daily or History'. Converts UTC trnDt to Addis Ababa (UTC+3) date."
+}

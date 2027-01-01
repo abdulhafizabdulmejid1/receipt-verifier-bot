@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import asyncio
 import html
-import io
 import logging
 
 from aiogram import F, Router
@@ -12,15 +10,37 @@ from aiogram.types import CallbackQuery, Message
 from bot.formatters import format_verify_outcome
 from bot.keyboards import cancel_kb, extra_field_kb, main_menu_kb, provider_kb
 from bot.states import VerifyFlow
+from connectors.base import ReceiptConnector
 from connectors.registry import ConnectorRegistry
 from db.session import Database
 from locales import t
 from services.config import Settings
-from services.receipt_image import extract_reference_from_image
 from services.verifier import VerificationService
 
 logger = logging.getLogger(__name__)
 router = Router(name="verify")
+
+
+def _prompt_for_provider(lang: str, conn: ReceiptConnector) -> str:
+    return t(
+        lang,
+        "ask_reference_with_format",
+        provider=html.escape(conn.get_display_name(lang)),
+        badge=html.escape(conn.get_mode_badge(lang)),
+        note=html.escape(conn.get_input_note(lang)),
+        example=html.escape(conn.input_example or "—"),
+    )
+
+
+def _link_required_message(lang: str, conn: ReceiptConnector) -> str:
+    return t(
+        lang,
+        "link_required_error",
+        provider=html.escape(conn.get_display_name(lang)),
+        badge=html.escape(conn.get_mode_badge(lang)),
+        note=html.escape(conn.get_input_note(lang)),
+        example=html.escape(conn.input_example or "—"),
+    )
 
 
 async def _run_and_edit_result(
@@ -45,7 +65,12 @@ async def _run_and_edit_result(
         )
         rendered = format_verify_outcome(lang, outcome, registry)
     except Exception:
-        rendered = t(lang, "provider_error_detail", provider=html.escape(provider_id.upper()), reason=t(lang, "err_reason_unknown"))
+        rendered = t(
+            lang,
+            "provider_error_detail",
+            provider=html.escape(provider_id.upper()),
+            reason=t(lang, "err_reason_unknown"),
+        )
 
     try:
         await status_msg.edit_text(rendered, reply_markup=main_menu_kb(lang))
@@ -79,9 +104,21 @@ async def _handle_reference_input(
             await state.clear()
             await message.answer(t(user.language, "unknown_provider"), reply_markup=main_menu_kb(user.language))
             return
+        # Enforce link-only providers cleanly before making any request.
+        if conn.input_mode == "link_only" and not conn.has_receipt_url(raw_text):
+            await message.answer(
+                _link_required_message(user.language, conn),
+                reply_markup=cancel_kb(user.language),
+                disable_web_page_preview=True,
+            )
+            return
         extracted = conn.extract_reference(raw_text)
         if extracted is None:
-            await message.answer(t(user.language, "invalid_format"), reply_markup=cancel_kb(user.language))
+            await message.answer(
+                _link_required_message(user.language, conn),
+                reply_markup=cancel_kb(user.language),
+                disable_web_page_preview=True,
+            )
             return
         ref, extra = extracted
     else:
@@ -94,10 +131,22 @@ async def _handle_reference_input(
             )
             return
         conn, ref, extra = detected
+        # Even in auto-detect mode, tell the user honestly when a link-only bank got a bare ID.
+        if conn.input_mode == "link_only" and not conn.has_receipt_url(raw_text):
+            await message.answer(
+                _link_required_message(user.language, conn),
+                reply_markup=provider_kb(registry, user.language),
+                disable_web_page_preview=True,
+            )
+            return
 
     # Format validation BEFORE asking for extra fields or making any request
     if not conn.validate_reference(ref):
-        await message.answer(t(user.language, "invalid_format"), reply_markup=cancel_kb(user.language))
+        await message.answer(
+            _link_required_message(user.language, conn),
+            reply_markup=cancel_kb(user.language),
+            disable_web_page_preview=True,
+        )
         return
 
     # Ask for optional/conditional extra field if required by this provider & reference type
@@ -141,8 +190,9 @@ async def cb_verify_menu(
         await state.set_state(VerifyFlow.waiting_reference)
         await state.update_data(provider_id=conn.provider_id)
         await callback.message.edit_text(
-            t(user.language, "ask_reference", provider=html.escape(conn.get_display_name(user.language))),
+            _prompt_for_provider(user.language, conn),
             reply_markup=cancel_kb(user.language),
+            disable_web_page_preview=True,
         )
         await callback.answer()
         return
@@ -180,8 +230,9 @@ async def cb_select_provider(
             await callback.answer(t(user.language, "unknown_provider"), show_alert=True)
             return
         await callback.message.edit_text(
-            t(user.language, "ask_reference", provider=html.escape(conn.get_display_name(user.language))),
+            _prompt_for_provider(user.language, conn),
             reply_markup=cancel_kb(user.language),
+            disable_web_page_preview=True,
         )
     await callback.answer()
 
@@ -284,137 +335,26 @@ async def cb_skip_extra(
     await callback.message.edit_text(rendered, reply_markup=main_menu_kb(user.language))
 
 
-async def _process_receipt_image(
+# Photo / QR / OCR verification is disabled — reply politely with guidance.
+@router.message(F.photo)
+@router.message(F.document, F.document.mime_type.startswith("image/"))
+async def msg_photo_disabled(
     message: Message,
-    state: FSMContext,
-    *,
-    file_obj,
     db: Database,
     registry: ConnectorRegistry,
-    verifier: VerificationService,
     settings: Settings,
 ) -> None:
     user = db.get_or_create_user(message.from_user.id, default_language=settings.default_language)
     if user.is_banned:
-        await state.clear()
         await message.answer(t(user.language, "banned_message"))
         return
-
-    data = await state.get_data()
-    selected = data.get("provider_id")
-    status_msg = await message.answer(t(user.language, "photo_reading"))
-
-    buf = io.BytesIO()
-    try:
-        await message.bot.download(file_obj, destination=buf)
-        image_bytes = buf.getvalue()
-    except Exception as exc:
-        logger.warning("Receipt image download failed: %s", type(exc).__name__)
-        image_bytes = b""
-    finally:
-        buf.close()
-
-    try:
-        extracted = (
-            await asyncio.to_thread(
-                extract_reference_from_image,
-                image_bytes,
-                registry,
-                selected_provider=selected,
-            )
-            if image_bytes
-            else None
-        )
-    except Exception as exc:
-        logger.warning("Receipt image processing failed: %s", type(exc).__name__)
-        extracted = None
-
-    if extracted is None or extracted.connector is None:
-        logger.info("No QR/reference found in receipt image user=%s", user.user_id)
-        markup = main_menu_kb(user.language) if len(registry.all()) == 1 else provider_kb(registry, user.language)
-        await status_msg.edit_text(
-            t(user.language, "photo_no_reference"),
-            reply_markup=markup,
-        )
-        return
-
-    logger.info(
-        "Extracted receipt from image source=%s provider=%s ref=%s",
-        extracted.source,
-        extracted.connector.provider_id,
-        extracted.reference,
-    )
-    await state.clear()
-    await status_msg.edit_text(
-        t(
-            user.language,
-            "photo_extracted_checking",
-            source=extracted.source.upper(),
-            reference=html.escape(extracted.reference),
-            provider=html.escape(extracted.connector.get_display_name(user.language)),
-        )
-    )
-    outcome = await verifier.verify_for_user(
-        user_id=user.user_id,
-        provider_id=extracted.connector.provider_id,
-        reference=extracted.reference,
-        extra=extracted.extra,
-    )
-    read_badge = t(
-        user.language,
-        "photo_read_badge",
-        source=extracted.source.upper(),
-        reference=html.escape(extracted.reference),
-    )
-    rendered = f"{read_badge}\n\n{format_verify_outcome(user.language, outcome, registry)}"
-    try:
-        await status_msg.edit_text(rendered, reply_markup=main_menu_kb(user.language))
-    except Exception:
-        await message.answer(rendered, reply_markup=main_menu_kb(user.language))
-
-
-# Receipt screenshot / photo handler (and image files sent as documents).
-@router.message(F.photo)
-async def msg_receipt_photo(
-    message: Message,
-    state: FSMContext,
-    db: Database,
-    registry: ConnectorRegistry,
-    verifier: VerificationService,
-    settings: Settings,
-) -> None:
-    await _process_receipt_image(
-        message,
-        state,
-        file_obj=message.photo[-1],
-        db=db,
-        registry=registry,
-        verifier=verifier,
-        settings=settings,
+    await message.answer(
+        t(user.language, "photo_disabled"),
+        reply_markup=provider_kb(registry, user.language),
     )
 
 
-@router.message(F.document, F.document.mime_type.startswith("image/"))
-async def msg_receipt_image_document(
-    message: Message,
-    state: FSMContext,
-    db: Database,
-    registry: ConnectorRegistry,
-    verifier: VerificationService,
-    settings: Settings,
-) -> None:
-    await _process_receipt_image(
-        message,
-        state,
-        file_obj=message.document,
-        db=db,
-        registry=registry,
-        verifier=verifier,
-        settings=settings,
-    )
-
-
-# Direct paste anywhere (outside FSM states): auto-detect provider from reference/URL.
+# Direct paste anywhere (outside FSM states): auto-detect provider from link/reference/SMS.
 @router.message(VerifyFlow.waiting_provider, F.text, ~F.text.startswith("/"))
 @router.message(F.text, ~F.text.startswith("/"))
 async def msg_autodetect(
