@@ -28,6 +28,8 @@ def _short_error_reason(lang: str, error_code: str | None) -> str:
         return t(lang, "err_reason_connect")
     if error_code == "rate_limited":
         return t(lang, "err_reason_rate_limited")
+    if error_code == "cbe_not_returned":
+        return t(lang, "err_reason_cbe_not_returned")
     if error_code in {"http_500", "http_502", "http_503", "http_504"}:
         return t(lang, "err_reason_http_5xx", code=error_code.split("_", 1)[1])
     if error_code and error_code.startswith("http_"):
@@ -92,7 +94,8 @@ def format_result(
         lines.append(t(lang, "not_found_detail"))
         if res.suggest_receipt_link:
             lines.append("")
-            lines.append(t(lang, "provider_ask_customer_link", provider=provider_name))
+            tip_key = "cbe_ask_customer_link" if res.provider == "cbe" else "provider_ask_customer_link"
+            lines.append(t(lang, tip_key, provider=provider_name))
     elif res.status == VerificationStatus.PROVIDER_ERROR:
         lines.append(f"{t(lang, 'field_provider')}: <b>{provider_name}</b>")
         lines.append(f"{t(lang, 'field_reference')}: <code>{html.escape(res.reference)}</code>")
@@ -101,7 +104,8 @@ def format_result(
         lines.append(t(lang, "provider_error_detail", provider=provider_name, reason=html.escape(reason)))
         if res.suggest_receipt_link:
             lines.append("")
-            lines.append(t(lang, "provider_ask_customer_link", provider=provider_name))
+            tip_key = "cbe_ask_customer_link" if res.provider == "cbe" else "provider_ask_customer_link"
+            lines.append(t(lang, tip_key, provider=provider_name))
     elif res.status == VerificationStatus.PROVIDER_DOWN:
         lines.append(t(lang, "provider_down_detail", provider=provider_name))
     elif res.status == VerificationStatus.CHANGED_PAGE:

@@ -1,13 +1,15 @@
-# Telebirr Receipt Verifier Telegram Bot
+# Ethiopian Payment Receipt Verifier Telegram Bot
 
-A Python (`aiogram 3`) Telegram bot that helps Ethiopian sellers verify **Telebirr** payment receipts live against Ethio Telecom's public receipt page (`https://transactioninfo.ethiotelecom.et/receipt/{reference}`).
+A Python (`aiogram 3`) Telegram bot that helps Ethiopian sellers verify **Telebirr** and **Commercial Bank of Ethiopia (CBE)** payment receipts against the providers' public receipt pages.
 
-- **Input modes:** Telebirr transaction reference (e.g. `DLQ86J2P4M`), receipt URL, forwarded confirmation SMS (Amharic or English), or a photo/image document containing a Telebirr URL or in-app EMVCo QR code (decoded offline with `pillow` + `zxing-cpp` and always verified live — screenshots are never trusted without live verification).
+- **Input modes:** Transaction reference (`DLQ86J2P4M`, `FT...`), receipt URL (`transactioninfo.ethiotelecom.et/receipt/...`, `mbreciept.cbe.com.et/...`, `apps.cbe.com.et:100/?id=...`), forwarded confirmation SMS (Amharic or English), or a photo/image document containing a receipt QR code (decoded offline with `pillow` + `zxing-cpp` and always verified live — screenshots are never trusted without live verification).
 - **Default language:** Amharic (`am`), with an **English (`en`)** switch in Settings.
 - **Database:** SQLite via SQLAlchemy 2.0 (`users`, `subscriptions`, `checks`, `receipt_cache`, `provider_states`).
-- **Extensible connectors:** Add another provider later by dropping one `.py` file into `connectors/` (with its config in `connectors/configs/<provider>.json`). Earlier multi-bank connectors were removed at the owner's request so the live bot stays focused on Telebirr; see [docs/providers.md](docs/providers.md) for historical notes.
+- **Extensible connectors:** Add another provider later by dropping one `.py` file into `connectors/` (with its config in `connectors/configs/<provider>.json`).
 
-> **Network requirement:** `transactioninfo.ethiotelecom.et` blocks or times out on some consumer/foreign IPs. Deploy inside an Ethiopian data center network (verified live on **AletCloud** Background worker inside Ethio Telecom AS24757: HTTP `200`, ~1s response time, returning `Settled Amount`, `Payment date`, masked phone numbers, and `Completed`).
+> **Live status notes:**
+> - **Telebirr (`transactioninfo.ethiotelecom.et`):** Verified live on **AletCloud** (Ethio Telecom AS24757): HTTP `200`, ~1s response time, returning `Settled Amount`, `Payment date`, masked phone numbers, and `Completed`.
+> - **CBE (`mbreciept.cbe.com.et/api/receipt/{id}`):** JSON schema extracted directly from CBE's live viewer bundle (`LoI3fl8i.js`). Sellers are **never** asked for customer account digits. Note that bare/older `FT...` codes (such as `FT26350FQCGM`) currently return HTTP `502` (`"Could not retrieve the transaction"`), which the bot honestly reports as **`PROVIDER ERROR`** (not `NOT FOUND`, does not charge daily quota, and does not trip the circuit breaker) with a tip to request the full `mbreciept.cbe.com.et/...` receipt link. See [docs/providers.md](docs/providers.md) for historical notes.
 
 ---
 
@@ -22,10 +24,12 @@ receipt-verifier-bot/
 │   └── states.py          # FSM states
 ├── connectors/
 │   ├── configs/
-│   │   └── telebirr.json  # URLs, regexes, table labels, exclude terms
+│   │   ├── telebirr.json  # URLs, regexes, table labels, exclude terms
+│   │   └── cbe.json       # URLs, regexes, JSON schema field mappings
 │   ├── base.py            # ReceiptConnector interface + retry logic
 │   ├── registry.py        # Auto-discovery + reference auto-detection
-│   └── telebirr.py        # 3-pass Telebirr HTML receipt parser
+│   ├── telebirr.py        # 3-pass Telebirr HTML receipt parser
+│   └── cbe.py             # CBE JSON receipt parser (mbreciept.cbe.com.et)
 ├── db/
 │   ├── models.py          # SQLAlchemy models
 │   └── session.py         # DB helpers (plans, 24h cache, duplicates, stats)
@@ -43,7 +47,7 @@ receipt-verifier-bot/
 ├── docs/
 │   └── providers.md       # Historical Step 0 & bank research findings
 ├── tests/
-│   ├── fixtures/          # Sample valid/invalid/changed Telebirr responses
+│   ├── fixtures/          # Sample valid/invalid/changed Telebirr & CBE responses
 │   └── test_*.py
 ├── Dockerfile
 ├── main.py
@@ -121,6 +125,6 @@ Only users listed in `ADMIN_IDS` can run these commands:
 ## Security & Privacy Notes
 
 - Never commit `.env` or `*.db`, and never share `BOT_TOKEN` or cloud PATs in chat. Rotate any exposed token before going live to customers.
-- Account and phone numbers are masked in logs and replies (e.g. `2519****8519`, `1000****1234`).
+- Account and phone numbers are masked in logs and replies (e.g. `2519****8519`, `1****1234`).
 - The `checks` table stores only `user_id`, `reference`, `provider`, `result`, and `created_at`.
 - The `receipt_cache` table caches only `VALID` receipts (with `amount > 0`) using masked account values for 24 hours.

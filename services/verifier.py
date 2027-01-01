@@ -246,7 +246,7 @@ class VerificationService:
                     reference=cache_key_ref,
                     error_code="timeout",
                     response_time_ms=elapsed_ms,
-                    suggest_receipt_link=False,
+                    suggest_receipt_link=(provider_id == "cbe" and cache_key_ref.startswith("FT")),
                     message=f"Verification timed out after {hard_timeout:.0f}s.",
                     counts_as_provider_failure=True,
                 )

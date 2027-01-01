@@ -49,7 +49,7 @@ class ConnectorRegistry:
 
     def all(self) -> list[ReceiptConnector]:
         # Deterministic ordering: top Ethiopian wallets/banks first, then any added providers alphabetically.
-        priority = {"telebirr": 0}
+        priority = {"telebirr": 0, "cbe": 1}
         return sorted(
             self._connectors.values(),
             key=lambda c: (priority.get(c.provider_id, 100), c.provider_id),
@@ -74,8 +74,8 @@ class ConnectorRegistry:
                         ref, extra = extracted
                         return conn, ref, extra
 
-        # Check remaining connectors in deterministic priority order.
-        for conn in ordered:
+        # Prefer connectors with distinctive prefixes (e.g. CBE's "FT") before generic codes.
+        for conn in sorted(ordered, key=lambda c: (0 if c.provider_id == "cbe" else 1, c.provider_id)):
             if conn.matches_input(raw):
                 extracted = conn.extract_reference(raw)
                 if extracted is not None:

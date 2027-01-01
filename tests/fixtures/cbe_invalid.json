@@ -1,0 +1,5 @@
+{
+  "error": true,
+  "statusCode": 404,
+  "statusMessage": "Receipt not found. Please check the reference and try again."
+}

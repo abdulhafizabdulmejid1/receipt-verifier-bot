@@ -53,6 +53,17 @@ def test_extract_telebirr_emvco_qr_from_screenshot_and_reject_bad_crc():
     assert parse_telebirr_qr(base64.b64encode(bad_hex.encode("ascii")).decode("ascii")) is None
 
 
+def test_extract_cbe_url_from_qr_screenshot():
+    reg = build_default_registry()
+    png = _make_qr_png("https://mbreciept.cbe.com.et/AbCdEf123456")
+    out = extract_reference_from_image(png, reg)
+    assert out is not None
+    assert out.source == "qr"
+    assert out.connector is not None
+    assert out.connector.provider_id == "cbe"
+    assert out.reference == "AbCdEf123456"
+
+
 def test_blank_image_returns_none():
     reg = build_default_registry()
     img = Image.new("RGB", (300, 300), "white")

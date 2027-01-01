@@ -1,0 +1,7 @@
+{
+  "error": true,
+  "url": "https://mbreciept.cbe.com.et/api/receipt/FT26350FQCGM",
+  "statusCode": 502,
+  "statusMessage": "Could not retrieve the transaction. Please try again later.",
+  "message": "Could not retrieve the transaction. Please try again later."
+}

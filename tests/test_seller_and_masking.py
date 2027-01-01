@@ -24,9 +24,9 @@ def test_redact_accounts_in_log_text():
     assert "2519****3344" in redacted
 
 
-def test_registry_auto_discovers_telebirr():
+def test_registry_auto_discovers_telebirr_and_cbe():
     reg = build_default_registry()
-    assert reg.ids() == ["telebirr"]
+    assert reg.ids() == ["telebirr", "cbe"]
 
     # Telebirr URL & ref
     conn, ref, _ = reg.auto_detect("https://transactioninfo.ethiotelecom.et/receipt/DLQ86J2P4M")
@@ -36,6 +36,20 @@ def test_registry_auto_discovers_telebirr():
     conn2, ref2, _ = reg.auto_detect("DLQ86J2P4M")
     assert conn2.provider_id == "telebirr"
     assert ref2 == "DLQ86J2P4M"
+
+    # CBE URLs & FT ref
+    cbe_conn, cbe_ref, _ = reg.auto_detect("https://mbreciept.cbe.com.et/FT26350FQCGM")
+    assert cbe_conn.provider_id == "cbe"
+    assert cbe_ref == "FT26350FQCGM"
+
+    cbe_conn2, cbe_ref2, _ = reg.auto_detect("FT26350FQCGM")
+    assert cbe_conn2.provider_id == "cbe"
+    assert cbe_ref2 == "FT26350FQCGM"
+
+    cbe_conn3, cbe_ref3, cbe_extra = reg.auto_detect("https://apps.cbe.com.et:100/?id=FT26350FQCGM12345678")
+    assert cbe_conn3.provider_id == "cbe"
+    assert cbe_ref3 == "FT26350FQCGM"
+    assert cbe_extra == {"account_last8": "12345678"}
 
 
 def test_seller_check_mismatch_amount_and_receiver():
