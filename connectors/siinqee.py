@@ -77,8 +77,8 @@ class SiinqeeConnector(ReceiptConnector):
     short_label = "Siinqee"
     short_label_am = "ሲንቄ"
     input_example = "https://receipts.siinqeebank.com:871/generate/<16-char>"
-    input_note = "Paste the receipt link (preferred) or the exact case-sensitive 16-char ID. Links have limited opens (~5x)."
-    input_note_am = "የደረሰኝ ሊንኩን (የሚመረጥ) ወይም ትክክለኛ (case-sensitive) 16 ቁምፊ መለያ ይላኩ። ሊንኩ የተገደበ ጊዜ (~5x) ብቻ ይከፈታል።"
+    input_note = "Send the receipt link or the exact code with its original upper and lower case letters (Siinqee links can only be opened a few times)."
+    input_note_am = "የደረሰኝ ሊንኩን ወይም ኮዱን አቢይ እና ትንሽ ፊደላቱን ሳይቀይሩ ይላኩ (የሲንቄ ሊንክ ጥቂት ጊዜ ብቻ ነው የሚከፈተው)።"
     extra_field = None
 
     def __init__(self, **kwargs: Any):

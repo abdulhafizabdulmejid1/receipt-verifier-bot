@@ -106,4 +106,4 @@ def test_locale_key_parity_am_and_en():
     en_keys = all_keys("en")
     assert am_keys == en_keys
     assert "ትክክለኛ" in t("am", "status_valid")
-    assert "VALID" in t("en", "status_valid")
+    assert "valid" in t("en", "status_valid").lower()

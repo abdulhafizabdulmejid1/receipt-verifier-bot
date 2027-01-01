@@ -34,8 +34,8 @@ class CBEConnector(ReceiptConnector):
     short_label = "CBE"
     short_label_am = "CBE"
     input_example = "https://mbreciept.cbe.com.et/<ReceiptID>"
-    input_note = "Link only: ask the customer to share the full receipt link from the CBE app. A bare FT code alone usually returns HTTP 502 (the legacy PDF page needs the last 8 digits of the receiving account)."
-    input_note_am = "ሊንክ ብቻ፡ ደንበኛው ከCBE መተግበሪያው ሙሉ የደረሰኝ ሊንኩን እንዲልክልዎት ይጠይቁና እዚህ ይለጥፉ። አጭር FT ቁጥር ብቻውን አብዛኛውን ጊዜ 502 ይመልሳል።"
+    input_note = "Ask the customer to share the full receipt link from the CBE app and paste it here. The short FT number alone usually won't work."
+    input_note_am = "ደንበኛው ከCBE መተግበሪያው የደረሰኝ ሊንኩን እንዲልክልዎት ይጠይቁና እዚህ ይለጥፉ። አጭሩ FT ቁጥር ብቻውን አብዛኛውን ጊዜ አይሰራም።"
     extra_field = None  # Never prompt seller for customer account digits.
 
     def __init__(self, *, enable_legacy_endpoint: bool = False, **kwargs: Any):

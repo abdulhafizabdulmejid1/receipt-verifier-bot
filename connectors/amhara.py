@@ -77,8 +77,8 @@ class AmharaConnector(ReceiptConnector):
     short_label = "Amhara"
     short_label_am = "አማራ"
     input_example = "https://receipt.amharabank.com.et/?trx=FT..."
-    input_note = "Paste the receipt link (preferred) or the FT reference (FT + 5 digits + 5 characters)."
-    input_note_am = "የደረሰኝ ሊንኩን (የሚመረጥ) ወይም የFT መለያ ቁጥሩን ይላኩ።"
+    input_note = "Send the receipt link or the FT number starting with FT."
+    input_note_am = "የደረሰኝ ሊንኩን ወይም በFT የሚጀምረውን የግብይት ቁጥር ይላኩ።"
     extra_field = None
 
     def extract_reference(self, text: str) -> tuple[str, dict[str, str]] | None:
