@@ -32,34 +32,25 @@ def main_menu_kb(lang: str) -> InlineKeyboardMarkup:
 
 
 def provider_kb(registry: ConnectorRegistry, lang: str) -> InlineKeyboardMarkup:
-    """Two clean color-coded columns: left = BLUE (Link only), right = GREEN (Link / ID)."""
+    """Clean 2-column color groups: GREEN (Link / ID) paired together, then BLUE (Link only) paired together."""
     all_conns = registry.all()
-    link_only = [c for c in all_conns if c.input_mode == "link_only"]
     link_or_id = [c for c in all_conns if c.input_mode != "link_only"]
+    link_only = [c for c in all_conns if c.input_mode == "link_only"]
+
+    def _pair_rows(conns: list) -> list[list[InlineKeyboardButton]]:
+        btns = [
+            InlineKeyboardButton(
+                text=c.get_short_label(lang),
+                callback_data=f"provider:{c.provider_id}",
+                style=c.get_button_style(),
+            )
+            for c in conns
+        ]
+        return [btns[i : i + 2] for i in range(0, len(btns), 2)]
 
     rows: list[list[InlineKeyboardButton]] = []
-    for i in range(max(len(link_only), len(link_or_id), 0)):
-        row: list[InlineKeyboardButton] = []
-        if i < len(link_only):
-            conn = link_only[i]
-            row.append(
-                InlineKeyboardButton(
-                    text=conn.get_short_label(lang),
-                    callback_data=f"provider:{conn.provider_id}",
-                    style=conn.get_button_style(),
-                )
-            )
-        if i < len(link_or_id):
-            conn = link_or_id[i]
-            row.append(
-                InlineKeyboardButton(
-                    text=conn.get_short_label(lang),
-                    callback_data=f"provider:{conn.provider_id}",
-                    style=conn.get_button_style(),
-                )
-            )
-        rows.append(row)
-
+    rows.extend(_pair_rows(link_or_id))  # Green (Link / ID) — 3 neat rows of 2
+    rows.extend(_pair_rows(link_only))   # Blue (Link only) — compact 2-column grid
     rows.append([InlineKeyboardButton(text=t(lang, "btn_back"), callback_data="menu:home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
