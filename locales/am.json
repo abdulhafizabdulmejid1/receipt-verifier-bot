@@ -13,7 +13,7 @@
   "btn_set_amount": "💰 የምጠብቀው ብር",
   "btn_set_receiver": "👤 የምጠብቀው ተቀባይ",
   "btn_clear_seller": "🧹 ቅንብሮቹን አጽዳ",
-  "choose_provider": "🏦 ባንኩን ይምረጡ ወይም ሊንኩን በቀጥታ እዚህ ይለጥፉ፡",
+  "choose_provider": "🔵 ሊንክ ብቻ   |   🟢 ሊንክ / ቁጥር\nባንኩን ይምረጡ ወይም ሊንኩን ይላኩ፡",
   "ask_reference": "🔗 እባክዎ የ<b>{provider}</b> ደረሰኝ ሊንክ ይላኩ፡",
   "ask_reference_with_format": "{dot} <b>{provider}</b>\n\n{note}",
   "ask_reference_auto": "🔎 የደረሰኝ ሊንኩን ይላኩ፡",

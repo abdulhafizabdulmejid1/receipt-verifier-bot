@@ -13,7 +13,7 @@
   "btn_set_amount": "💰 Expected amount",
   "btn_set_receiver": "👤 Expected receiver",
   "btn_clear_seller": "🧹 Clear seller settings",
-  "choose_provider": "🏦 Pick a bank, or just paste the receipt link here:",
+  "choose_provider": "🔵 LINK ONLY   |   🟢 LINK / ID\nPick a bank or paste the link:",
   "ask_reference": "🔗 Please send the <b>{provider}</b> receipt link:",
   "ask_reference_with_format": "{dot} <b>{provider}</b>\n\n{note}",
   "ask_reference_auto": "🔎 Send the receipt link:",

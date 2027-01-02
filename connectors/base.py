@@ -176,6 +176,10 @@ class ReceiptConnector(ABC):
         }
         return dots.get(self.input_mode, "🔵")
 
+    def get_button_style(self) -> str:
+        """Telegram Bot API button style: 'primary' (blue) for link-only, 'success' (green) for link/ID."""
+        return "primary" if self.input_mode == "link_only" else "success"
+
     def has_receipt_url(self, text: str) -> bool:
         """Return True if raw user text contains a URL matching this connector's link pattern(s)."""
         raw = (text or "").strip()

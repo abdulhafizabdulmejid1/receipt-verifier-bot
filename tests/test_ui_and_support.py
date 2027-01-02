@@ -33,14 +33,23 @@ def test_clean_menus_no_banks_button_and_bank_names_only():
     assert "menu:settings" in main_callbacks
     assert "menu:help" in main_callbacks
 
-    # Bank buttons must contain ONLY the bank name (no LINK ONLY / ሊንክ ብቻ labels)
+    # Bank buttons must contain ONLY the bank name and carry native blue/green Telegram styles.
     for lang in ("am", "en"):
-        labels = [b.text for row in provider_kb(reg, lang).inline_keyboard for b in row if b.callback_data.startswith("provider:") and b.callback_data != "provider:auto"]
-        assert len(labels) == 13
-        for lbl in labels:
-            assert "link" not in lbl.lower()
-            assert "ሊንክ" not in lbl
-            assert "·" not in lbl
+        kb_rows = provider_kb(reg, lang).inline_keyboard
+        bank_btns = [
+            b
+            for row in kb_rows
+            for b in row
+            if b.callback_data.startswith("provider:") and b.callback_data != "provider:auto"
+        ]
+        assert len(bank_btns) == 13
+        for btn in bank_btns:
+            assert "link" not in btn.text.lower()
+            assert "ሊንክ" not in btn.text
+            assert "·" not in btn.text
+            pid = btn.callback_data.split(":", 1)[1]
+            expected_style = "primary" if reg.get(pid).input_mode == "link_only" else "success"
+            assert btn.style == expected_style
 
 
 def test_banks_guide_color_column_and_no_example_link_on_click():
