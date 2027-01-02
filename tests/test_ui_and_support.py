@@ -24,6 +24,8 @@ def test_settings_text_renders_without_lang_collision():
         en = format_settings_text("en", user, db, 5)
         assert "አማርኛ" in am
         assert "English" in en
+        assert "እቅድ" not in am
+        assert "Plan" not in en
         assert "የምጠብቀው" not in am
         assert "Expected" not in en
         set_cbs = [b.callback_data for row in settings_kb("am").inline_keyboard for b in row]
@@ -103,6 +105,60 @@ async def test_ai_support_disabled_and_mocked_reply():
     assert calls[0]["model"] == "gemini-helium"
     assert calls[0]["store"] is False
 
+    # Multi-turn follow-up remembers previous context, and clear_history resets it.
+    ans2, err2 = await ai.reply(1, "Does this bot cost money?", lang="en")
+    assert err2 is None
+    assert "Previous conversation:" in calls[1]["input"]
+    assert "100% FREE" in calls[0]["system_instruction"]
+    ai.clear_history(1)
+    await ai.reply(1, "Hi again", lang="en")
+    assert "Previous conversation:" not in calls[2]["input"]
+
     assert looks_like_natural_question("Why is CBE not working?") is True
     assert looks_like_natural_question("FT26350FQCGM") is False
     assert looks_like_natural_question("https://mbreciept.cbe.com.et/abc123") is False
+
+
+@pytest.mark.asyncio
+async def test_bot_is_completely_free_and_unlimited_by_default(tmp_path):
+    from connectors.base import VerificationResult, VerificationStatus
+    from connectors.registry import ConnectorRegistry
+    from services.config import Settings
+    from services.verifier import VerificationService
+    from tests.test_reliability_and_limits import FakeConnector
+
+    db = Database(f"sqlite:///{tmp_path / 'free.db'}")
+    db.init()
+    try:
+        fake = FakeConnector([VerificationResult(status=VerificationStatus.NOT_FOUND, provider="fake", reference="FK000001")])
+        s = Settings(rate_limit_user_per_min=50, rate_limit_provider_per_min=50)
+        assert s.free_daily_limit == 0
+        svc = VerificationService(db=db, registry=ConnectorRegistry([fake]), settings=s)
+        for i in range(12):  # well past old 5/day limit
+            out = await svc.verify_for_user(user_id=77, provider_id="fake", reference=f"FK{i:06d}")
+            assert out.blocked_reason is None
+    finally:
+        db.dispose()
+
+
+@pytest.mark.asyncio
+async def test_support_button_shows_friendly_greeting_without_bank_list():
+    from unittest.mock import AsyncMock
+    from bot.handlers.start import cb_help
+    from services.config import Settings
+
+    db = Database("sqlite:///:memory:")
+    db.init()
+    try:
+        reg = build_default_registry()
+        ai = AISupportService(api_key="test-key", registry=reg, client=SimpleNamespace())
+        msg = SimpleNamespace(edit_text=AsyncMock())
+        cb = SimpleNamespace(from_user=SimpleNamespace(id=10), message=msg, answer=AsyncMock())
+        state = SimpleNamespace(set_state=AsyncMock())
+        await cb_help(cb, state, db, ai, Settings())
+        sent_text = msg.edit_text.call_args.args[0]
+        assert "🔵" not in sent_text
+        assert "CBE" not in sent_text
+        assert "😊" in sent_text
+    finally:
+        db.dispose()

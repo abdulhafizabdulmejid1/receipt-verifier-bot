@@ -30,7 +30,7 @@ class VerifyOutcome:
     blocked_reason: str | None = None  # "banned" | "user_rate_limit" | "provider_rate_limit" | "quota_exceeded" | "invalid_format" | "unknown_provider"
     retry_after: float = 0.0
     used_today: int = 0
-    daily_limit: int = 5
+    daily_limit: int = 0
     is_paid: bool = False
 
 
@@ -184,11 +184,11 @@ class VerificationService:
         if not allowed:
             return VerifyOutcome(blocked_reason="user_rate_limit", retry_after=retry_after)
 
-        # Free vs Paid plan check
+        # Checks are completely free & unlimited when free_daily_limit <= 0.
         active_sub = self.db.get_active_subscription(user_id)
         is_paid = active_sub is not None
         used_today = self.db.count_user_checks_today(user_id)
-        if not is_paid and used_today >= self.settings.free_daily_limit:
+        if self.settings.free_daily_limit > 0 and not is_paid and used_today >= self.settings.free_daily_limit:
             return VerifyOutcome(
                 blocked_reason="quota_exceeded",
                 used_today=used_today,

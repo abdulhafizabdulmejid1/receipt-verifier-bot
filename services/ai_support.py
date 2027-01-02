@@ -2,21 +2,21 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import defaultdict, deque
 
 from connectors.registry import ConnectorRegistry
 from services.rate_limit import SlidingWindowRateLimiter
 
 logger = logging.getLogger(__name__)
 
+_MAX_HISTORY_TURNS = 6  # last 6 user/assistant pairs kept in RAM only
+
 
 class AISupportService:
-    """Friendly, natural-language AI support assistant powered by Gemini API.
+    """Kind, friendly, natural-language AI support assistant powered by Gemini API.
 
-    Safety rules:
-      - Never verifies a payment or claims a receipt is valid on its own.
-      - Never leaks secrets, tokens, or technical jargon (no HTTP codes, APIs, endpoints).
-      - Uses store=False so customer questions aren't retained server-side.
-      - Gracefully returns None when GEMINI_API_KEY is not configured.
+    Knows everything about this bot accurately, chats naturally across follow-up turns,
+    and keeps conversations private (store=False, short in-memory history cleared on /start or Back).
     """
 
     def __init__(
@@ -25,9 +25,9 @@ class AISupportService:
         api_key: str,
         model: str = "gemini-helium",
         registry: ConnectorRegistry,
-        free_daily_limit: int = 5,
+        free_daily_limit: int = 0,
         timeout_seconds: float = 15.0,
-        rate_limit_per_min: int = 10,
+        rate_limit_per_min: int = 12,
         client=None,
     ):
         self.api_key = (api_key or "").strip()
@@ -37,31 +37,71 @@ class AISupportService:
         self.timeout_seconds = timeout_seconds
         self.limiter = SlidingWindowRateLimiter(max_calls=rate_limit_per_min, window_seconds=60.0)
         self._client = client
+        self._history: dict[int, deque[tuple[str, str]]] = defaultdict(lambda: deque(maxlen=_MAX_HISTORY_TURNS))
 
     @property
     def enabled(self) -> bool:
         return bool(self.api_key) or self._client is not None
 
+    def clear_history(self, user_id: int) -> None:
+        self._history.pop(user_id, None)
+
     def _build_system_instruction(self, lang: str) -> str:
-        link_only = ", ".join(c.short_label or c.display_name for c in self.registry.all() if c.input_mode == "link_only")
-        link_or_id = ", ".join(c.short_label or c.display_name for c in self.registry.all() if c.input_mode == "link_or_id")
-        preferred_lang = "everyday natural Amharic (አማርኛ)" if lang == "am" else "simple everyday English"
-        return (
-            "You are the friendly helper inside an Ethiopian payment receipt checker Telegram bot.\n"
-            f"Reply in the same language the user wrote in (default to {preferred_lang}).\n"
-            "Keep answers short (2–5 sentences), warm, clear, and completely natural — like a helpful friend.\n"
-            "Never use technical words like API, HTTP, 502, endpoint, cache, token, regex, or base36.\n\n"
-            "Accurate facts about this bot:\n"
-            f"- 🔵 Link only (customer must share the full receipt link from their bank app or SMS): {link_only}.\n"
-            f"- 🟢 Link or number (link or short transaction number works; Telebirr also accepts forwarded SMS): {link_or_id}.\n"
-            "- Telebirr is confirmed working live. Other banks need a fresh customer receipt link.\n"
-            "- For CBE, tell the seller to ask the customer to share the receipt link from the CBE app and paste it here. A short FT number alone usually won't work (the older CBE page also asks for the last 8 digits of the receiving account).\n"
-            "- Photos, screenshots, and QR codes are NOT scanned — users always paste the link or number as text.\n"
-            "- Settings lets users switch between Amharic and English.\n"
-            f"- Free plan allows {self.free_daily_limit} checks per day; paid plan is unlimited (contact admin).\n\n"
-            "Strict rule: NEVER claim a payment is valid, real, fake, or confirmed. "
-            "If the user wants a receipt checked, tell them to tap 'Verify payment' or paste the receipt link here so the bot checks directly with the bank."
+        link_only = ", ".join(
+            c.short_label or c.display_name for c in self.registry.all() if c.input_mode == "link_only"
         )
+        link_or_id = ", ".join(
+            c.short_label or c.display_name for c in self.registry.all() if c.input_mode != "link_only"
+        )
+        default_lang = "warm, natural everyday Amharic (አማርኛ)" if lang == "am" else "warm, simple everyday English"
+        pricing_fact = (
+            "The bot is 100% FREE and UNLIMITED for everyone — no daily limit, no subscription, and no payment needed."
+            if self.free_daily_limit <= 0
+            else f"Users get {self.free_daily_limit} free checks per day."
+        )
+        return (
+            "You are the warm, kind, friendly support assistant inside this Ethiopian payment receipt checker Telegram bot.\n"
+            f"Always reply in the same language the user writes in (if unclear, use {default_lang}).\n"
+            "Talk naturally like a kind, helpful human friend — never robotic, never rude, never stiff.\n"
+            "Keep replies short and easy to read (usually 1–4 sentences, or a tiny clean list only when the user asks for all banks).\n"
+            "Never use technical jargon like API, HTTP, 502, endpoint, cache, token, regex, base36, or JSON.\n\n"
+            "Everything you know about this bot:\n"
+            f"- Cost: {pricing_fact}\n"
+            "- Anti-spam: If someone sends way too many checks in one minute, the bot simply asks them to pause a few seconds.\n"
+            "- Main menu buttons:\n"
+            "  • Verify payment (green): shows the 13 banks in two color columns — Blue buttons need the receipt link only, Green buttons accept a link or number.\n"
+            "  • My history: shows the user's recent 10 checked receipts.\n"
+            "  • Settings: lets the user switch between Amharic (አማርኛ) and English.\n"
+            "  • Support (blue): opens this friendly chat where they can ask anything.\n"
+            "- Shortcut: users don't even have to press a button — they can paste a receipt link right into the chat anytime and the bot detects the bank automatically.\n"
+            f"- 🔵 Blue banks (link only — customer shares the receipt link from the app/SMS): {link_only}.\n"
+            f"- 🟢 Green banks (link or number; Telebirr also accepts forwarded SMS): {link_or_id}.\n"
+            "- Bank specifics (share kindly only when asked):\n"
+            "  • Telebirr is working live right now (link, 10-character number, or forwarded SMS).\n"
+            "  • CBE: ask the customer to share the receipt link from the CBE app and paste it here. A short FT number alone usually won't work (the older CBE page also needs the last 8 digits of the receiving account).\n"
+            "  • Awash, BoA, Bunna, Zemen, Wegagen, Abay: need the full receipt link from the customer's SMS or app — a number alone won't open those receipts.\n"
+            "  • Dashen & Amhara: accept the receipt link or the FT number (for Dashen, not the longer Transfer Reference).\n"
+            "  • Siinqee: keeps upper/lower case letters as-is, and Siinqee links only open a few times.\n"
+            "- Photos, screenshots, and QR codes are NOT scanned — users always paste the link or number as text.\n"
+            "- What results show: confirmed payments show the bank, reference number, amount, sender, receiver, and date (account/phone numbers are partially hidden for privacy). If a receipt was checked before, the bot gently warns the seller so the same receipt isn't reused.\n"
+            "- If a bank is temporarily busy or slow, explain kindly that it doesn't mean the payment is fake — just wait a moment and try again.\n"
+            "- Privacy: account/phone numbers are masked (like 2519****8519), and this chat is not saved permanently.\n"
+            "- Useful extra command: /banks shows the quick colored bank list if someone wants to see it.\n\n"
+            "Strict honesty rule: NEVER say a payment is real, valid, confirmed, or fake in this chat. "
+            "If the user describes or pastes a payment they want verified, kindly tell them to paste the receipt link or number so the bot checks directly with the bank."
+        )
+
+    def _build_prompt_with_history(self, user_id: int, current_message: str) -> str:
+        hist = self._history.get(user_id)
+        if not hist:
+            return current_message
+        lines = ["Previous conversation:"]
+        for u_msg, a_msg in hist:
+            lines.append(f"User: {u_msg}")
+            lines.append(f"Assistant: {a_msg}")
+        lines.append(f"User: {current_message}")
+        lines.append("Assistant:")
+        return "\n".join(lines)
 
     def _get_client(self):
         if self._client is None:
@@ -85,7 +125,7 @@ class AISupportService:
         if not self.enabled:
             return None, "disabled"
 
-        text = (message or "").strip()
+        text = (message or "").strip()[:1000]
         if not text:
             return None, "failed"
 
@@ -94,9 +134,10 @@ class AISupportService:
             return None, "rate_limit"
 
         system_instruction = self._build_system_instruction(lang)
+        prompt = self._build_prompt_with_history(user_id, text)
         try:
             answer = await asyncio.wait_for(
-                asyncio.to_thread(self._call_sync, text[:1000], system_instruction),
+                asyncio.to_thread(self._call_sync, prompt, system_instruction),
                 timeout=self.timeout_seconds,
             )
         except asyncio.TimeoutError:
@@ -108,8 +149,10 @@ class AISupportService:
 
         if not answer:
             return None, "failed"
-        # Trim defensively for Telegram message limit (4096 chars)
-        return answer[:3500], None
+
+        clean_answer = answer[:3500]
+        self._history[user_id].append((text, clean_answer[:600]))
+        return clean_answer, None
 
 
 def looks_like_natural_question(text: str) -> bool:
@@ -120,4 +163,4 @@ def looks_like_natural_question(text: str) -> bool:
     if "?" in raw or "؟" in raw or "።" in raw:
         return True
     words = raw.split()
-    return len(words) >= 3
+    return len(words) >= 2

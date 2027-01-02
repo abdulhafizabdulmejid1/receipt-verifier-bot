@@ -161,7 +161,7 @@ def format_result(
         lines.append("")
         lines.append(f"<i>{t(lang, 'cache_badge')}</i>")
 
-    if daily_limit is not None and used_today is not None:
+    if daily_limit is not None and daily_limit > 0 and used_today is not None:
         lines.append("")
         if is_paid:
             lines.append(f"<i>{t(lang, 'plan_paid_footer')}</i>")
@@ -173,18 +173,7 @@ def format_result(
 
 def format_settings_text(lang: str, user: User, db: Database, daily_limit: int) -> str:
     lang_label = "አማርኛ" if lang == "am" else "English"
-    active_sub = db.get_active_subscription(user.user_id)
-    if active_sub is not None:
-        plan_label = t(lang, "plan_paid_label", expires=active_sub.expires_at.strftime("%Y-%m-%d"))
-    else:
-        plan_label = t(lang, "plan_free_label", limit=daily_limit)
-
-    return t(
-        lang,
-        "settings_title",
-        lang=lang_label,
-        plan=html.escape(plan_label),
-    )
+    return t(lang, "settings_title", lang=lang_label)
 
 
 def format_banks_guide(lang: str, registry: ConnectorRegistry) -> str:

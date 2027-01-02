@@ -24,9 +24,11 @@ async def cmd_start(
     message: Message,
     state: FSMContext,
     db: Database,
+    ai_support: AISupportService,
     settings: Settings,
 ) -> None:
     await state.clear()
+    ai_support.clear_history(message.from_user.id)
     user = db.get_or_create_user(message.from_user.id, default_language=settings.default_language)
     if user.is_banned:
         await message.answer(t(user.language, "banned_message"))
@@ -39,9 +41,11 @@ async def cb_home(
     callback: CallbackQuery,
     state: FSMContext,
     db: Database,
+    ai_support: AISupportService,
     settings: Settings,
 ) -> None:
     await state.clear()
+    ai_support.clear_history(callback.from_user.id)
     user = db.get_or_create_user(callback.from_user.id, default_language=settings.default_language)
     if user.is_banned:
         await callback.answer(t(user.language, "banned_message"), show_alert=True)
@@ -55,7 +59,6 @@ async def cb_help(
     callback: CallbackQuery,
     state: FSMContext,
     db: Database,
-    registry: ConnectorRegistry,
     ai_support: AISupportService,
     settings: Settings,
 ) -> None:
@@ -63,13 +66,13 @@ async def cb_help(
     if user.is_banned:
         await callback.answer(t(user.language, "banned_message"), show_alert=True)
         return
+    ai_support.clear_history(user.user_id)
     await state.set_state(SupportFlow.chatting)
     prompt_key = "support_intro_ai" if ai_support.enabled else "support_intro_no_ai"
-    text = (
-        f"{format_banks_guide(user.language, registry)}\n\n"
-        f"{t(user.language, prompt_key, daily_limit=settings.free_daily_limit)}"
+    await callback.message.edit_text(
+        t(user.language, prompt_key),
+        reply_markup=back_home_kb(user.language),
     )
-    await callback.message.edit_text(text, reply_markup=back_home_kb(user.language))
     await callback.answer()
 
 
@@ -142,7 +145,7 @@ async def msg_support_chat(
     if not raw_text:
         return
 
-    # If they paste a real receipt link/ID inside Support chat, verify it directly!
+    # If they paste a real receipt link/ID inside Support chat, verify it immediately!
     if registry.auto_detect(raw_text) is not None:
         from bot.handlers.verify import _handle_reference_input
 
@@ -165,7 +168,7 @@ async def msg_support_chat(
     elif err == "rate_limit":
         reply_text = t(user.language, "support_rate_limited")
     elif err == "disabled":
-        reply_text = t(user.language, "support_intro_no_ai", daily_limit=settings.free_daily_limit)
+        reply_text = t(user.language, "support_intro_no_ai")
     else:
         reply_text = t(user.language, "support_failed")
 
