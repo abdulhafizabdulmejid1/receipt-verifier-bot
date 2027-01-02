@@ -38,6 +38,7 @@ class AISupportService:
         self.limiter = SlidingWindowRateLimiter(max_calls=rate_limit_per_min, window_seconds=60.0)
         self._client = client
         self._history: dict[int, deque[tuple[str, str]]] = defaultdict(lambda: deque(maxlen=_MAX_HISTORY_TURNS))
+        self._last_issue: dict[int, str] = {}
 
     @property
     def enabled(self) -> bool:
@@ -45,6 +46,14 @@ class AISupportService:
 
     def clear_history(self, user_id: int) -> None:
         self._history.pop(user_id, None)
+
+    def record_last_issue(self, user_id: int, provider_name: str, issue_summary: str) -> None:
+        """Store only a short non-sensitive summary of the user's latest verification error in RAM."""
+        if provider_name and issue_summary:
+            self._last_issue[user_id] = f"{provider_name}: {issue_summary}"[:160]
+
+    def clear_last_issue(self, user_id: int) -> None:
+        self._last_issue.pop(user_id, None)
 
     def _build_system_instruction(self, lang: str) -> str:
         link_only = ", ".join(
@@ -84,7 +93,13 @@ class AISupportService:
             "  • Siinqee: keeps upper/lower case letters as-is, and Siinqee links only open a few times.\n"
             "- Photos, screenshots, and QR codes are NOT scanned — users always paste the link or number as text.\n"
             "- What results show: confirmed payments show the bank, reference number, amount, sender, receiver, and date (account/phone numbers are partially hidden for privacy). If a receipt was checked before, the bot gently warns the seller so the same receipt isn't reused.\n"
-            "- If a bank is temporarily busy or slow, explain kindly that it doesn't mean the payment is fake — just wait a moment and try again.\n"
+            "- What results and errors mean (explain simply and kindly when asked):\n"
+            "  • 'Receipt not found' / 'ደረሰኙ አልተገኘም': the bank couldn't find that receipt. Ask them to double-check the link/number for typos.\n"
+            "  • 'Couldn't check right now' / 'አሁን ማረጋገጥ አልተቻለም' or 'Bank service is down': the bank didn't reply in time or is busy — it does NOT mean the payment is fake; just try again in a minute.\n"
+            "  • 'Page layout changed' / 'ገጹ ተቀይሯል': the bank changed how its receipt looks, so the bot stopped rather than guess wrong.\n"
+            "  • 'Send the receipt link' / 'የደረሰኝ ሊንኩን ይላኩ': that bank is Blue (link only), so a bare ID/number won't work — ask the customer to share the full receipt link from their bank app or SMS and paste it here.\n"
+            "  • 'Wait a few seconds': too many checks were sent in one minute (anti-spam pause).\n"
+            "  • When a user says something didn't work for a specific bank (for example, 'ዘመን ባንክ id ልኬ አልሰራም አለኝ'), immediately give the simple reason WHY and the 1 easy step to fix it.\n"
             "- Privacy: account/phone numbers are masked (like 2519****8519), and this chat is not saved permanently.\n"
             "- Useful extra command: /banks shows the quick colored bank list if someone wants to see it.\n\n"
             "Strict honesty rule: NEVER say a payment is real, valid, confirmed, or fake in this chat. "
@@ -92,16 +107,21 @@ class AISupportService:
         )
 
     def _build_prompt_with_history(self, user_id: int, current_message: str) -> str:
+        parts: list[str] = []
+        last_issue = self._last_issue.get(user_id)
+        if last_issue:
+            parts.append(f"Context — the user's most recent bot error was: {last_issue}")
         hist = self._history.get(user_id)
-        if not hist:
+        if hist:
+            parts.append("Previous conversation:")
+            for u_msg, a_msg in hist:
+                parts.append(f"User: {u_msg}")
+                parts.append(f"Assistant: {a_msg}")
+        if not parts:
             return current_message
-        lines = ["Previous conversation:"]
-        for u_msg, a_msg in hist:
-            lines.append(f"User: {u_msg}")
-            lines.append(f"Assistant: {a_msg}")
-        lines.append(f"User: {current_message}")
-        lines.append("Assistant:")
-        return "\n".join(lines)
+        parts.append(f"User: {current_message}")
+        parts.append("Assistant:")
+        return "\n".join(parts)
 
     def _get_client(self):
         if self._client is None:

@@ -114,6 +114,13 @@ async def test_ai_support_disabled_and_mocked_reply():
     await ai.reply(1, "Hi again", lang="en")
     assert "Previous conversation:" not in calls[2]["input"]
 
+    # Last error context helps AI answer "why didn't it work?" cleanly.
+    ai.record_last_issue(1, "Zemen", "sent bare ID instead of full receipt link (link-only bank)")
+    await ai.reply(1, "ለምን አልሰራም?", lang="am")
+    assert "Zemen" in calls[3]["input"]
+    assert "link-only bank" in calls[3]["input"]
+    ai.clear_last_issue(1)
+
     assert looks_like_natural_question("Why is CBE not working?") is True
     assert looks_like_natural_question("FT26350FQCGM") is False
     assert looks_like_natural_question("https://mbreciept.cbe.com.et/abc123") is False
