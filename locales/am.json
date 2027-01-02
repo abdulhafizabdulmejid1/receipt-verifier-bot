@@ -67,7 +67,7 @@
   "banned_message": "🚫 መለያዎ ታግዷል። ስህተት ከመሰለዎት አስተዳዳሪውን ያግኙ።",
   "history_empty": "📜 ገና ምንም ያረጋገጡት ደረሰኝ የለም።",
   "history_title": "📜 <b>የቅርብ ጊዜ ፍተሻዎችዎ</b>\n\n",
-  "settings_title": "⚙️ <b>ቅንብሮች</b>\n\n🌐 ቋንቋ፡ <b>{lang}</b>\n💎 እቅድ፡ <b>{plan}</b>\n💰 የምጠብቀው ብር፡ <b>{amount}</b>\n👤 የምጠብቀው ተቀባይ፡ <b>{receiver}</b>",
+  "settings_title": "⚙️ <b>ቅንብሮች</b>\n\n🌐 ቋንቋ፡ <b>{lang}</b>\n💎 እቅድ፡ <b>{plan}</b>",
   "not_set": "አልተቀመጠም",
   "plan_free_label": "ነጻ ({limit}/ቀን)",
   "plan_paid_label": "ክፍያ ያለው (እስከ {expires})",

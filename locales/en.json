@@ -67,7 +67,7 @@
   "banned_message": "🚫 Your account has been blocked. Reach out to the admin if you think that's a mistake.",
   "history_empty": "📜 You haven't checked any receipts yet.",
   "history_title": "📜 <b>Your recent checks</b>\n\n",
-  "settings_title": "⚙️ <b>Settings</b>\n\n🌐 Language: <b>{lang}</b>\n💎 Plan: <b>{plan}</b>\n💰 Expected amount: <b>{amount}</b>\n👤 Expected receiver: <b>{receiver}</b>",
+  "settings_title": "⚙️ <b>Settings</b>\n\n🌐 Language: <b>{lang}</b>\n💎 Plan: <b>{plan}</b>",
   "not_set": "Not set",
   "plan_free_label": "Free ({limit}/day)",
   "plan_paid_label": "Paid (until {expires})",

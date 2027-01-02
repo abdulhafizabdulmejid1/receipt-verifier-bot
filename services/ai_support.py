@@ -57,7 +57,7 @@ class AISupportService:
             "- Telebirr is confirmed working live. Other banks need a fresh customer receipt link.\n"
             "- For CBE, tell the seller to ask the customer to share the receipt link from the CBE app and paste it here. A short FT number alone usually won't work (the older CBE page also asks for the last 8 digits of the receiving account).\n"
             "- Photos, screenshots, and QR codes are NOT scanned — users always paste the link or number as text.\n"
-            "- Settings lets users switch between Amharic and English, and save an expected amount or receiver name/account to catch mismatches.\n"
+            "- Settings lets users switch between Amharic and English.\n"
             f"- Free plan allows {self.free_daily_limit} checks per day; paid plan is unlimited (contact admin).\n\n"
             "Strict rule: NEVER claim a payment is valid, real, fake, or confirmed. "
             "If the user wants a receipt checked, tell them to tap 'Verify payment' or paste the receipt link here so the bot checks directly with the bank."

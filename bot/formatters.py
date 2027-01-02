@@ -181,20 +181,11 @@ def format_settings_text(lang: str, user: User, db: Database, daily_limit: int) 
     else:
         plan_label = t(lang, "plan_free_label", limit=daily_limit)
 
-    amount_label = f"{user.expected_amount:,.2f} ETB" if user.expected_amount is not None else t(lang, "not_set")
-    if user.expected_receiver:
-        raw_rec = user.expected_receiver.strip()
-        receiver_label = html.escape(mask_account(raw_rec) if raw_rec.replace(" ", "").replace("+", "").isdigit() else raw_rec)
-    else:
-        receiver_label = t(lang, "not_set")
-
     return t(
         lang,
         "settings_title",
         lang=lang_label,
         plan=html.escape(plan_label),
-        amount=html.escape(amount_label),
-        receiver=receiver_label,
     )
 
 

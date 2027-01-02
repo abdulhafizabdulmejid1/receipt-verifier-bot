@@ -14,6 +14,8 @@ from services.ai_support import AISupportService, looks_like_natural_question
 
 def test_settings_text_renders_without_lang_collision():
     """Regression test: previously crashed with TypeError: t() got multiple values for argument 'lang'."""
+    from bot.keyboards import settings_kb
+
     db = Database("sqlite:///:memory:")
     db.init()
     try:
@@ -22,6 +24,12 @@ def test_settings_text_renders_without_lang_collision():
         en = format_settings_text("en", user, db, 5)
         assert "አማርኛ" in am
         assert "English" in en
+        assert "የምጠብቀው" not in am
+        assert "Expected" not in en
+        set_cbs = [b.callback_data for row in settings_kb("am").inline_keyboard for b in row]
+        assert "seller:amount" not in set_cbs
+        assert "seller:receiver" not in set_cbs
+        assert "seller:clear" not in set_cbs
     finally:
         db.dispose()
 

@@ -103,17 +103,6 @@ def settings_kb(lang: str) -> InlineKeyboardMarkup:
                 InlineKeyboardButton(text=t(lang, "btn_lang_am"), callback_data="lang:am"),
                 InlineKeyboardButton(text=t(lang, "btn_lang_en"), callback_data="lang:en"),
             ],
-            [
-                InlineKeyboardButton(text=t(lang, "btn_set_amount"), callback_data="seller:amount"),
-                InlineKeyboardButton(text=t(lang, "btn_set_receiver"), callback_data="seller:receiver"),
-            ],
-            [
-                InlineKeyboardButton(
-                    text=t(lang, "btn_clear_seller"),
-                    callback_data="seller:clear",
-                    style="danger",
-                )
-            ],
             [InlineKeyboardButton(text=t(lang, "btn_back"), callback_data="menu:home")],
         ]
     )
