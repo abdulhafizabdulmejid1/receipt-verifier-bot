@@ -32,14 +32,13 @@ def main_menu_kb(lang: str) -> InlineKeyboardMarkup:
 
 
 def provider_kb(registry: ConnectorRegistry, lang: str) -> InlineKeyboardMarkup:
-    """Two clean color-coded columns: left column = BLUE (Link only), right column = GREEN (Link / ID)."""
+    """Two clean color-coded columns: left = BLUE (Link only), right = GREEN (Link / ID)."""
     all_conns = registry.all()
     link_only = [c for c in all_conns if c.input_mode == "link_only"]
     link_or_id = [c for c in all_conns if c.input_mode != "link_only"]
 
     rows: list[list[InlineKeyboardButton]] = []
-    max_len = max(len(link_only), len(link_or_id), 0)
-    for i in range(max_len):
+    for i in range(max(len(link_only), len(link_or_id), 0)):
         row: list[InlineKeyboardButton] = []
         if i < len(link_only):
             conn = link_only[i]
@@ -47,7 +46,7 @@ def provider_kb(registry: ConnectorRegistry, lang: str) -> InlineKeyboardMarkup:
                 InlineKeyboardButton(
                     text=conn.get_short_label(lang),
                     callback_data=f"provider:{conn.provider_id}",
-                    style=conn.get_button_style(),  # "primary" (blue)
+                    style=conn.get_button_style(),
                 )
             )
         if i < len(link_or_id):
@@ -56,30 +55,13 @@ def provider_kb(registry: ConnectorRegistry, lang: str) -> InlineKeyboardMarkup:
                 InlineKeyboardButton(
                     text=conn.get_short_label(lang),
                     callback_data=f"provider:{conn.provider_id}",
-                    style=conn.get_button_style(),  # "success" (green)
+                    style=conn.get_button_style(),
                 )
             )
         rows.append(row)
 
-    rows.append(
-        [InlineKeyboardButton(text=t(lang, "btn_autodetect"), callback_data="provider:auto")]
-    )
     rows.append([InlineKeyboardButton(text=t(lang, "btn_back"), callback_data="menu:home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
-
-
-def extra_field_kb(lang: str, *, allow_skip: bool = True) -> InlineKeyboardMarkup:
-    buttons: list[InlineKeyboardButton] = []
-    if allow_skip:
-        buttons.append(InlineKeyboardButton(text=t(lang, "btn_skip"), callback_data="extra:skip"))
-    buttons.append(
-        InlineKeyboardButton(
-            text=t(lang, "btn_cancel"),
-            callback_data="verify:cancel",
-            style="danger",
-        )
-    )
-    return InlineKeyboardMarkup(inline_keyboard=[buttons])
 
 
 def cancel_kb(lang: str, callback_data: str = "verify:cancel") -> InlineKeyboardMarkup:

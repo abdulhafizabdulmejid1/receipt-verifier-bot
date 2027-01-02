@@ -44,11 +44,13 @@ def test_clean_menus_no_banks_button_and_bank_names_only():
     # Bank buttons must contain ONLY the bank name and carry native blue/green Telegram styles.
     for lang in ("am", "en"):
         kb_rows = provider_kb(reg, lang).inline_keyboard
+        all_cbs = [b.callback_data for row in kb_rows for b in row]
+        assert "provider:auto" not in all_cbs
         bank_btns = [
             b
             for row in kb_rows
             for b in row
-            if b.callback_data.startswith("provider:") and b.callback_data != "provider:auto"
+            if b.callback_data.startswith("provider:")
         ]
         assert len(bank_btns) == 13
         for btn in bank_btns:

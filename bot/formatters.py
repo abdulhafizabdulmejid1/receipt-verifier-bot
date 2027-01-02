@@ -131,8 +131,6 @@ def format_result(
 
         if res.transaction_date:
             lines.append(f"{t(lang, 'field_date')}: {html.escape(res.transaction_date)}")
-        if res.raw_status:
-            lines.append(f"{t(lang, 'field_raw_status')}: {html.escape(res.raw_status)}")
 
         if res.mismatches:
             lines.append("")
