@@ -14,6 +14,7 @@ from connectors.base import ReceiptConnector
 from connectors.registry import ConnectorRegistry
 from db.session import Database
 from locales import t
+from services.ai_support import AISupportService, looks_like_natural_question
 from services.config import Settings
 from services.verifier import VerificationService
 
@@ -25,10 +26,10 @@ def _prompt_for_provider(lang: str, conn: ReceiptConnector) -> str:
     return t(
         lang,
         "ask_reference_with_format",
-        provider=html.escape(conn.get_display_name(lang)),
+        dot=conn.get_mode_dot(),
+        provider=html.escape(conn.get_short_label(lang)),
         badge=html.escape(conn.get_mode_badge(lang)),
         note=html.escape(conn.get_input_note(lang)),
-        example=html.escape(conn.input_example or "—"),
     )
 
 
@@ -36,10 +37,10 @@ def _link_required_message(lang: str, conn: ReceiptConnector) -> str:
     return t(
         lang,
         "link_required_error",
-        provider=html.escape(conn.get_display_name(lang)),
+        dot=conn.get_mode_dot(),
+        provider=html.escape(conn.get_short_label(lang)),
         badge=html.escape(conn.get_mode_badge(lang)),
         note=html.escape(conn.get_input_note(lang)),
-        example=html.escape(conn.input_example or "—"),
     )
 
 
@@ -87,6 +88,7 @@ async def _handle_reference_input(
     registry: ConnectorRegistry,
     verifier: VerificationService,
     settings: Settings,
+    ai_support: AISupportService | None = None,
 ) -> None:
     user = db.get_or_create_user(message.from_user.id, default_language=settings.default_language)
     if user.is_banned:
@@ -109,7 +111,6 @@ async def _handle_reference_input(
             await message.answer(
                 _link_required_message(user.language, conn),
                 reply_markup=cancel_kb(user.language),
-                disable_web_page_preview=True,
             )
             return
         extracted = conn.extract_reference(raw_text)
@@ -117,13 +118,26 @@ async def _handle_reference_input(
             await message.answer(
                 _link_required_message(user.language, conn),
                 reply_markup=cancel_kb(user.language),
-                disable_web_page_preview=True,
             )
             return
         ref, extra = extracted
     else:
         detected = registry.auto_detect(raw_text)
         if detected is None:
+            # Natural-language question outside verification flow -> answer with Gemini AI if enabled.
+            if ai_support is not None and ai_support.enabled and looks_like_natural_question(raw_text):
+                thinking = await message.answer(t(user.language, "support_thinking"))
+                answer, _ = await ai_support.reply(user.user_id, raw_text, lang=user.language)
+                if answer:
+                    try:
+                        await thinking.edit_text(html.escape(answer), reply_markup=main_menu_kb(user.language))
+                    except Exception:
+                        await message.answer(html.escape(answer), reply_markup=main_menu_kb(user.language))
+                    return
+                try:
+                    await thinking.delete()
+                except Exception:
+                    pass
             markup = main_menu_kb(user.language) if len(registry.all()) == 1 else provider_kb(registry, user.language)
             await message.answer(
                 t(user.language, "unknown_provider"),
@@ -131,12 +145,11 @@ async def _handle_reference_input(
             )
             return
         conn, ref, extra = detected
-        # Even in auto-detect mode, tell the user honestly when a link-only bank got a bare ID.
+        # Even in auto-detect mode, tell the user clearly when a link-only bank got a bare ID.
         if conn.input_mode == "link_only" and not conn.has_receipt_url(raw_text):
             await message.answer(
                 _link_required_message(user.language, conn),
                 reply_markup=provider_kb(registry, user.language),
-                disable_web_page_preview=True,
             )
             return
 
@@ -145,7 +158,6 @@ async def _handle_reference_input(
         await message.answer(
             _link_required_message(user.language, conn),
             reply_markup=cancel_kb(user.language),
-            disable_web_page_preview=True,
         )
         return
 
@@ -192,7 +204,6 @@ async def cb_verify_menu(
         await callback.message.edit_text(
             _prompt_for_provider(user.language, conn),
             reply_markup=cancel_kb(user.language),
-            disable_web_page_preview=True,
         )
         await callback.answer()
         return
@@ -232,7 +243,6 @@ async def cb_select_provider(
         await callback.message.edit_text(
             _prompt_for_provider(user.language, conn),
             reply_markup=cancel_kb(user.language),
-            disable_web_page_preview=True,
         )
     await callback.answer()
 
@@ -244,6 +254,7 @@ async def msg_reference(
     db: Database,
     registry: ConnectorRegistry,
     verifier: VerificationService,
+    ai_support: AISupportService,
     settings: Settings,
 ) -> None:
     data = await state.get_data()
@@ -256,6 +267,7 @@ async def msg_reference(
         registry=registry,
         verifier=verifier,
         settings=settings,
+        ai_support=ai_support,
     )
 
 
@@ -354,7 +366,7 @@ async def msg_photo_disabled(
     )
 
 
-# Direct paste anywhere (outside FSM states): auto-detect provider from link/reference/SMS.
+# Direct paste anywhere (outside FSM states): auto-detect link/ID/SMS or answer questions with AI.
 @router.message(VerifyFlow.waiting_provider, F.text, ~F.text.startswith("/"))
 @router.message(F.text, ~F.text.startswith("/"))
 async def msg_autodetect(
@@ -363,6 +375,7 @@ async def msg_autodetect(
     db: Database,
     registry: ConnectorRegistry,
     verifier: VerificationService,
+    ai_support: AISupportService,
     settings: Settings,
 ) -> None:
     await _handle_reference_input(
@@ -373,4 +386,5 @@ async def msg_autodetect(
         registry=registry,
         verifier=verifier,
         settings=settings,
+        ai_support=ai_support,
     )

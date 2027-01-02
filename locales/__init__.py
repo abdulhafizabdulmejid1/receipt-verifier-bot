@@ -20,7 +20,7 @@ def _load(lang: str) -> dict[str, str]:
     return _CACHE[lang]
 
 
-def t(lang: str | None, key: str, **kwargs: Any) -> str:
+def t(lang: str | None, key: str, /, **kwargs: Any) -> str:
     """Translate `key` in `lang` (default Amharic) with English fallback."""
     chosen = lang if lang in SUPPORTED_LANGUAGES else "am"
     text = _load(chosen).get(key)

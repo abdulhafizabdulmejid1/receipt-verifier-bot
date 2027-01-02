@@ -47,6 +47,8 @@ class Settings:
     app_timezone: str = "Africa/Addis_Ababa"
     cheki_fallback_enabled: bool = False
     cheki_base_url: str = "https://cheki.et"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-helium"
     log_level: str = "INFO"
 
 
@@ -77,5 +79,7 @@ def load_settings(env_path: Path | None = None) -> Settings:
         app_timezone=os.getenv("APP_TIMEZONE", "Africa/Addis_Ababa").strip() or "Africa/Addis_Ababa",
         cheki_fallback_enabled=_parse_bool(os.getenv("CHEKI_FALLBACK_ENABLED", "false")),
         cheki_base_url=os.getenv("CHEKI_BASE_URL", "https://cheki.et").strip() or "https://cheki.et",
+        gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-helium").strip() or "gemini-helium",
         log_level=os.getenv("LOG_LEVEL", "INFO").strip().upper() or "INFO",
     )

@@ -16,6 +16,7 @@ from bot.handlers import admin, history, settings as settings_handler, start, ve
 from connectors.registry import build_default_registry
 from db.session import Database
 from locales import t
+from services.ai_support import AISupportService
 from services.circuit_breaker import CircuitBreaker
 from services.config import load_settings
 from services.masking import redact_accounts_in_text
@@ -87,6 +88,12 @@ def build_dispatcher(
         circuit_breaker=circuit_breaker,
         on_provider_down=notify_admins_provider_down,
     )
+    ai_support = AISupportService(
+        api_key=settings.gemini_api_key,
+        model=settings.gemini_model,
+        registry=registry,
+        free_daily_limit=settings.free_daily_limit,
+    )
 
     dp = Dispatcher(storage=MemoryStorage())
     dp.workflow_data.update(
@@ -96,6 +103,7 @@ def build_dispatcher(
             "registry": registry,
             "circuit_breaker": circuit_breaker,
             "verifier": verifier,
+            "ai_support": ai_support,
         }
     )
 
@@ -162,10 +170,11 @@ async def main() -> None:
     dp = build_dispatcher(db=db, settings=settings, bot=bot)
 
     logger.info(
-        "Starting Receipt Verifier Bot (default_lang=%s, admins=%d, cheki_fallback=%s)",
+        "Starting Receipt Verifier Bot (default_lang=%s, admins=%d, cheki_fallback=%s, ai_support=%s)",
         settings.default_language,
         len(settings.admin_ids),
         settings.cheki_fallback_enabled,
+        bool(settings.gemini_api_key),
     )
     try:
         await dp.start_polling(bot)

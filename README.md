@@ -3,7 +3,7 @@
 A lightweight Python (`aiogram 3`) Telegram bot that helps Ethiopian sellers verify payment receipts across **13 Ethiopian banks and wallets** — with **link-first verification** and clear per-bank format badges (**Link only** vs **Link/ID**).
 
 - **Photo / QR / OCR verification is intentionally disabled** to keep the bot fast, lightweight on free-tier hosting (no OpenCV / Tesseract / Pillow), and free from screenshot misreads. Sending a photo replies politely with instructions to paste the receipt link (or ID for supported banks).
-- **Supported banks guide:** Tap **Supported banks** (or send `/banks`) to view every bank grouped by required input format with an exact example.
+- **Clean link-first menus:** Bank buttons show just the bank name; after tapping a bank, the bot tells you cleanly whether it needs a link or number (no messy example URLs). Tap **Support / AI** (or send `/banks`) to see the color-coded column (`🔵` = `LINK ONLY`, `🟢` = `LINK / ID`) and chat with Gemini AI support in natural Amharic or English once `GEMINI_API_KEY` is set.
 - **Default language:** Amharic (`am`), with an **English (`en`)** switch in Settings.
 - **Database:** SQLite via SQLAlchemy 2.0 (`users`, `subscriptions`, `checks`, `receipt_cache`, `provider_states`).
 
@@ -44,7 +44,7 @@ python -m venv .venv
 pip install -r requirements.txt
 pip install -r requirements-dev.txt  # for pytest
 cp .env.example .env
-# Set BOT_TOKEN and ADMIN_IDS in .env
+# Set BOT_TOKEN, ADMIN_IDS, and optional GEMINI_API_KEY in .env
 python -u main.py
 ```
 

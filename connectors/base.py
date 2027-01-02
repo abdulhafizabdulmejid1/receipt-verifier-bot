@@ -159,13 +159,22 @@ class ReceiptConnector(ABC):
 
     def get_mode_badge(self, lang: str = "am") -> str:
         labels = {
-            "link_only": ("ሊንክ ብቻ", "Link only"),
-            "link_or_id": ("ሊንክ/ቁጥር", "Link/ID"),
-            "id_only": ("ቁጥር ብቻ", "ID only"),
-            "qr_only": ("QR ብቻ", "QR only"),
+            "link_only": ("ሊንክ ብቻ", "LINK ONLY"),
+            "link_or_id": ("ሊንክ / ቁጥር", "LINK / ID"),
+            "id_only": ("ቁጥር ብቻ", "ID ONLY"),
+            "qr_only": ("QR ብቻ", "QR ONLY"),
         }
-        am, en = labels.get(self.input_mode, ("ሊንክ ብቻ", "Link only"))
+        am, en = labels.get(self.input_mode, ("ሊንክ ብቻ", "LINK ONLY"))
         return am if lang == "am" else en
+
+    def get_mode_dot(self) -> str:
+        dots = {
+            "link_only": "🔵",
+            "link_or_id": "🟢",
+            "id_only": "🟢",
+            "qr_only": "🟣",
+        }
+        return dots.get(self.input_mode, "🔵")
 
     def has_receipt_url(self, text: str) -> bool:
         """Return True if raw user text contains a URL matching this connector's link pattern(s)."""

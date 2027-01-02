@@ -11,21 +11,19 @@ def main_menu_kb(lang: str) -> InlineKeyboardMarkup:
         inline_keyboard=[
             [InlineKeyboardButton(text=t(lang, "btn_verify"), callback_data="menu:verify")],
             [
-                InlineKeyboardButton(text=t(lang, "btn_banks"), callback_data="menu:banks"),
                 InlineKeyboardButton(text=t(lang, "btn_history"), callback_data="menu:history"),
-            ],
-            [
                 InlineKeyboardButton(text=t(lang, "btn_settings"), callback_data="menu:settings"),
-                InlineKeyboardButton(text=t(lang, "btn_help"), callback_data="menu:help"),
             ],
+            [InlineKeyboardButton(text=t(lang, "btn_help"), callback_data="menu:help")],
         ]
     )
 
 
 def provider_kb(registry: ConnectorRegistry, lang: str) -> InlineKeyboardMarkup:
+    # Clean buttons: bank name ONLY (mode is shown cleanly after tapping).
     buttons = [
         InlineKeyboardButton(
-            text=f"{conn.get_short_label(lang)} · {conn.get_mode_badge(lang)}",
+            text=conn.get_short_label(lang),
             callback_data=f"provider:{conn.provider_id}",
         )
         for conn in registry.all()
@@ -36,12 +34,7 @@ def provider_kb(registry: ConnectorRegistry, lang: str) -> InlineKeyboardMarkup:
     rows.append(
         [InlineKeyboardButton(text=t(lang, "btn_autodetect"), callback_data="provider:auto")]
     )
-    rows.append(
-        [
-            InlineKeyboardButton(text=t(lang, "btn_banks"), callback_data="menu:banks"),
-            InlineKeyboardButton(text=t(lang, "btn_back"), callback_data="menu:home"),
-        ]
-    )
+    rows.append([InlineKeyboardButton(text=t(lang, "btn_back"), callback_data="menu:home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 

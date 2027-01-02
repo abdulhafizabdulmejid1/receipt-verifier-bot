@@ -3,6 +3,7 @@ from __future__ import annotations
 import html
 
 from aiogram import F, Router
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
@@ -17,6 +18,14 @@ from services.masking import mask_account
 router = Router(name="settings")
 
 
+async def _safe_edit(message, text: str, reply_markup) -> None:
+    try:
+        await message.edit_text(text, reply_markup=reply_markup)
+    except TelegramBadRequest as exc:
+        if "message is not modified" not in str(exc).lower():
+            raise
+
+
 @router.callback_query(F.data == "menu:settings")
 async def cb_settings(
     callback: CallbackQuery,
@@ -29,9 +38,10 @@ async def cb_settings(
     if user.is_banned:
         await callback.answer(t(user.language, "banned_message"), show_alert=True)
         return
-    await callback.message.edit_text(
+    await _safe_edit(
+        callback.message,
         format_settings_text(user.language, user, db, settings.free_daily_limit),
-        reply_markup=settings_kb(user.language),
+        settings_kb(user.language),
     )
     await callback.answer()
 
@@ -47,9 +57,10 @@ async def cb_set_language(
         await callback.answer()
         return
     user = db.set_language(callback.from_user.id, lang)
-    await callback.message.edit_text(
+    await _safe_edit(
+        callback.message,
         format_settings_text(user.language, user, db, settings.free_daily_limit),
-        reply_markup=settings_kb(user.language),
+        settings_kb(user.language),
     )
     await callback.answer(t(user.language, "lang_updated"))
 
@@ -163,8 +174,9 @@ async def cb_clear_seller(
 ) -> None:
     await state.clear()
     user = db.set_seller_check(callback.from_user.id, expected_amount=None, expected_receiver=None)
-    await callback.message.edit_text(
+    await _safe_edit(
+        callback.message,
         format_settings_text(user.language, user, db, settings.free_daily_limit),
-        reply_markup=settings_kb(user.language),
+        settings_kb(user.language),
     )
     await callback.answer(t(user.language, "seller_cleared"))

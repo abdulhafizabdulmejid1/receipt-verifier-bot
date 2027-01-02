@@ -10,3 +10,7 @@ class VerifyFlow(StatesGroup):
 class SettingsFlow(StatesGroup):
     waiting_expected_amount = State()
     waiting_expected_receiver = State()
+
+
+class SupportFlow(StatesGroup):
+    chatting = State()

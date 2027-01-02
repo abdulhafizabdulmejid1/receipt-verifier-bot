@@ -199,28 +199,33 @@ def format_settings_text(lang: str, user: User, db: Database, daily_limit: int) 
 
 
 def format_banks_guide(lang: str, registry: ConnectorRegistry) -> str:
-    """List every supported bank grouped clearly by required input mode (Link only / Link or ID / etc.)."""
-    groups: list[tuple[str, str]] = [
-        ("link_only", "banks_group_link_only"),
-        ("link_or_id", "banks_group_link_or_id"),
-        ("id_only", "banks_group_id_only"),
-        ("qr_only", "banks_group_qr_only"),
-    ]
+    """Simple color-coded column: blue = LINK ONLY, green = LINK / ID."""
     all_conns = registry.all()
+    link_only = [c for c in all_conns if c.input_mode == "link_only"]
+    link_or_id = [c for c in all_conns if c.input_mode in {"link_or_id", "id_only"}]
+    qr_only = [c for c in all_conns if c.input_mode == "qr_only"]
+
     lines = [t(lang, "banks_guide_title"), ""]
-    for mode, header_key in groups:
-        members = [c for c in all_conns if c.input_mode == mode]
-        if not members:
-            continue
-        lines.append(t(lang, header_key))
-        for conn in members:
-            name = html.escape(conn.get_display_name(lang))
-            badge = html.escape(conn.get_mode_badge(lang))
-            example = html.escape(conn.input_example) if conn.input_example else ""
-            if example:
-                lines.append(f"• <b>{name}</b> ({badge})\n  <code>{example}</code>")
-            else:
-                lines.append(f"• <b>{name}</b> ({badge})")
+    for conn in link_only:
+        name = html.escape(conn.get_short_label(lang))
+        badge = html.escape(conn.get_mode_badge(lang))
+        lines.append(f"{conn.get_mode_dot()} <b>{name}</b> = {badge}")
+
+    if link_only and link_or_id:
         lines.append("")
+
+    for conn in link_or_id:
+        name = html.escape(conn.get_short_label(lang))
+        badge = html.escape(conn.get_mode_badge(lang))
+        lines.append(f"{conn.get_mode_dot()} <b>{name}</b> = {badge}")
+
+    if qr_only:
+        lines.append("")
+        for conn in qr_only:
+            name = html.escape(conn.get_short_label(lang))
+            badge = html.escape(conn.get_mode_badge(lang))
+            lines.append(f"{conn.get_mode_dot()} <b>{name}</b> = {badge}")
+
+    lines.append("")
     lines.append(t(lang, "banks_guide_footer"))
     return "\n".join(lines)
