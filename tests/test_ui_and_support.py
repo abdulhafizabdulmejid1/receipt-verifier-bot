@@ -119,6 +119,12 @@ async def test_ai_support_disabled_and_mocked_reply():
     await ai.reply(1, "ለምን አልሰራም?", lang="am")
     assert "Zemen" in calls[3]["input"]
     assert "link-only bank" in calls[3]["input"]
+
+    # Automatic inline error explanation on verification failure
+    note = await ai.explain_error(2, "Zemen", "sent bare ID instead of full receipt link (link-only bank)", lang="am")
+    assert note is not None
+    assert "Zemen" in calls[4]["input"]
+    assert ai._last_issue[2].startswith("Zemen:")
     ai.clear_last_issue(1)
 
     assert looks_like_natural_question("Why is CBE not working?") is True

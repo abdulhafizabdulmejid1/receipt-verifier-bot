@@ -44,6 +44,23 @@ def _link_required_message(lang: str, conn: ReceiptConnector) -> str:
     )
 
 
+async def _append_ai_note(
+    base_text: str,
+    *,
+    ai_support: AISupportService | None,
+    user_id: int,
+    provider_name: str,
+    issue_summary: str,
+    lang: str,
+) -> str:
+    if ai_support is None:
+        return base_text
+    note = await ai_support.explain_error(user_id, provider_name, issue_summary, lang=lang)
+    if not note:
+        return base_text
+    return f"{base_text}\n\n💬 {html.escape(note)}"
+
+
 async def _run_and_edit_result(
     message: Message,
     *,
@@ -77,6 +94,16 @@ async def _run_and_edit_result(
                     detail = outcome.result.error_code or outcome.result.status
                     ai_support.record_last_issue(user_id, p_label, f"{outcome.result.status} ({detail})")
         rendered = format_verify_outcome(lang, outcome, registry)
+        if ai_support is not None and outcome.result is not None and outcome.result.status not in {"VALID", "MISMATCH"}:
+            detail = outcome.result.error_code or outcome.result.status
+            rendered = await _append_ai_note(
+                rendered,
+                ai_support=ai_support,
+                user_id=user_id,
+                provider_name=p_label,
+                issue_summary=f"{outcome.result.status} ({detail})",
+                lang=lang,
+            )
     except Exception:
         if ai_support is not None:
             ai_support.record_last_issue(user_id, p_label, "temporary connection error")
@@ -121,15 +148,27 @@ async def _handle_reference_input(
             await message.answer(t(user.language, "unknown_provider"), reply_markup=main_menu_kb(user.language))
             return
         if conn.input_mode == "link_only" and not conn.has_receipt_url(raw_text):
-            if ai_support is not None:
-                ai_support.record_last_issue(user.user_id, conn.short_label or conn.display_name, "sent bare ID instead of full receipt link (link-only bank)")
-            await message.answer(_link_required_message(user.language, conn), reply_markup=cancel_kb(user.language))
+            msg_text = await _append_ai_note(
+                _link_required_message(user.language, conn),
+                ai_support=ai_support,
+                user_id=user.user_id,
+                provider_name=conn.short_label or conn.display_name,
+                issue_summary="sent bare ID instead of full receipt link (link-only bank)",
+                lang=user.language,
+            )
+            await message.answer(msg_text, reply_markup=cancel_kb(user.language))
             return
         extracted = conn.extract_reference(raw_text)
         if extracted is None:
-            if ai_support is not None:
-                ai_support.record_last_issue(user.user_id, conn.short_label or conn.display_name, "invalid link or ID format")
-            await message.answer(_link_required_message(user.language, conn), reply_markup=cancel_kb(user.language))
+            msg_text = await _append_ai_note(
+                _link_required_message(user.language, conn),
+                ai_support=ai_support,
+                user_id=user.user_id,
+                provider_name=conn.short_label or conn.display_name,
+                issue_summary="invalid link or ID format",
+                lang=user.language,
+            )
+            await message.answer(msg_text, reply_markup=cancel_kb(user.language))
             return
         ref, extra = extracted
     else:
@@ -152,15 +191,27 @@ async def _handle_reference_input(
             return
         conn, ref, extra = detected
         if conn.input_mode == "link_only" and not conn.has_receipt_url(raw_text):
-            if ai_support is not None:
-                ai_support.record_last_issue(user.user_id, conn.short_label or conn.display_name, "sent bare ID instead of full receipt link (link-only bank)")
-            await message.answer(_link_required_message(user.language, conn), reply_markup=provider_kb(registry, user.language))
+            msg_text = await _append_ai_note(
+                _link_required_message(user.language, conn),
+                ai_support=ai_support,
+                user_id=user.user_id,
+                provider_name=conn.short_label or conn.display_name,
+                issue_summary="sent bare ID instead of full receipt link (link-only bank)",
+                lang=user.language,
+            )
+            await message.answer(msg_text, reply_markup=provider_kb(registry, user.language))
             return
 
     if not conn.validate_reference(ref):
-        if ai_support is not None:
-            ai_support.record_last_issue(user.user_id, conn.short_label or conn.display_name, "invalid link or ID format")
-        await message.answer(_link_required_message(user.language, conn), reply_markup=cancel_kb(user.language))
+        msg_text = await _append_ai_note(
+            _link_required_message(user.language, conn),
+            ai_support=ai_support,
+            user_id=user.user_id,
+            provider_name=conn.short_label or conn.display_name,
+            issue_summary="invalid link or ID format",
+            lang=user.language,
+        )
+        await message.answer(msg_text, reply_markup=cancel_kb(user.language))
         return
 
     await state.clear()

@@ -174,6 +174,40 @@ class AISupportService:
         self._history[user_id].append((text, clean_answer[:600]))
         return clean_answer, None
 
+    async def explain_error(
+        self,
+        user_id: int,
+        provider_name: str,
+        issue_summary: str,
+        *,
+        lang: str = "am",
+    ) -> str | None:
+        """Return a short 1-2 sentence automatic AI explanation for an error (never blocks long)."""
+        if not self.enabled:
+            return None
+        self.record_last_issue(user_id, provider_name, issue_summary)
+        allowed, _ = self.limiter.allow(f"err:{user_id}")
+        if not allowed:
+            return None
+
+        target_lang = "everyday natural Amharic (አማርኛ)" if lang == "am" else "simple everyday English"
+        prompt = (
+            f"The user just tried to verify a payment for {provider_name} and hit this issue: {issue_summary}.\n"
+            f"In 1–2 short, warm, super simple sentences in {target_lang}, explain WHY this happened and the exact easy next step. "
+            "No technical words. Do not say the payment is real or fake."
+        )
+        system_instruction = self._build_system_instruction(lang)
+        try:
+            answer = await asyncio.wait_for(
+                asyncio.to_thread(self._call_sync, prompt, system_instruction),
+                timeout=min(self.timeout_seconds, 8.0),
+            )
+        except Exception as exc:
+            logger.debug("AI error explanation skipped (%s) user=%s", type(exc).__name__, user_id)
+            return None
+        clean = (answer or "").strip()
+        return clean[:500] if clean else None
+
 
 def looks_like_natural_question(text: str) -> bool:
     """True when text looks like a natural-language question/sentence rather than a typo'd ref."""
