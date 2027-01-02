@@ -24,8 +24,8 @@ class AbayConnector(ReceiptConnector):
     short_label = "Abay"
     short_label_am = "አባይ"
     input_example = "https://abaymobile.com.et/info/<27-char>"
-    input_note = "Ask the customer for the full Abay receipt link and paste it here."
-    input_note_am = "ሙሉ የአባይ ባንክ ደረሰኝ ሊንኩን ከደንበኛው ተቀብለው እዚህ ይለጥፉ።"
+    input_note = "Send the receipt link."
+    input_note_am = "የደረሰኝ ሊንኩን ይላኩ።"
     extra_field = None
 
     def extract_reference(self, text: str) -> tuple[str, dict[str, str]] | None:

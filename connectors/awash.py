@@ -71,8 +71,8 @@ class AwashConnector(ReceiptConnector):
     short_label = "Awash"
     short_label_am = "አዋሽ"
     input_example = "https://awashpay.awashbank.com:8225/-<base36>-<counter>"
-    input_note = "Ask the customer for the full link from their SMS or app — the number on its own doesn't open the receipt."
-    input_note_am = "ከSMS ወይም ከመተግበሪያው የሚመጣውን ሙሉ ሊንክ ይላኩ — ቁጥሩ ብቻውን ደረሰኙን አይከፍትም።"
+    input_note = "Send the receipt link."
+    input_note_am = "የደረሰኝ ሊንኩን ይላኩ።"
     extra_field = None
 
     def extract_reference(self, text: str) -> tuple[str, dict[str, str]] | None:

@@ -23,8 +23,8 @@ class TelebirrConnector(ReceiptConnector):
     short_label = "Telebirr"
     short_label_am = "ቴሌብር"
     input_example = "https://transactioninfo.ethiotelecom.et/receipt/DLQ86J2P4M"
-    input_note = "Send the receipt link or just the 10-character transaction number (or forward the SMS)."
-    input_note_am = "የደረሰኝ ሊንኩን፣ ባለ 10 ቁምፊ ቁጥሩን ወይም የSMS መልዕክቱን ይላኩ።"
+    input_note = "Send the receipt link or ID."
+    input_note_am = "የደረሰኝ ሊንኩን ወይም ቁጥሩን ይላኩ።"
     extra_field = None
 
     def _extract_sms_reference(self, raw: str) -> str | None:

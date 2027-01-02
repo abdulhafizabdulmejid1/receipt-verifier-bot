@@ -33,8 +33,8 @@ class ZamZamConnector(ReceiptConnector):
     short_label = "ZamZam"
     short_label_am = "ዘምዘም"
     input_example = "https://receipt.zamzambank.com.et/receipt/<id>"
-    input_note = "Send the receipt link or the invoice number from the receipt."
-    input_note_am = "የደረሰኝ ሊንኩን ወይም በደረሰኙ ላይ ያለውን ቁጥር ይላኩ።"
+    input_note = "Send the receipt link or ID."
+    input_note_am = "የደረሰኝ ሊንኩን ወይም ቁጥሩን ይላኩ።"
     extra_field = None
 
     def extract_reference(self, text: str) -> tuple[str, dict[str, str]] | None:

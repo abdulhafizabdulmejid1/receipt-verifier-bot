@@ -36,8 +36,8 @@ class BoAConnector(ReceiptConnector):
     short_label = "BoA"
     short_label_am = "አቢሲኒያ"
     input_example = "https://cs.bankofabyssinia.com/slip/?trx=FT...<last5>"
-    input_note = "Ask the customer for the full receipt link — it already includes the extra digits BoA needs."
-    input_note_am = "ሙሉ የደረሰኝ ሊንኩን ከደንበኛው ይቀበሉ — ባንኩ የሚፈልጋቸው ተጨማሪ ቁጥሮች በሊንኩ ውስጥ አሉ።"
+    input_note = "Send the receipt link."
+    input_note_am = "የደረሰኝ ሊንኩን ይላኩ።"
     extra_field = None
 
     def extract_reference(self, text: str) -> tuple[str, dict[str, str]] | None:

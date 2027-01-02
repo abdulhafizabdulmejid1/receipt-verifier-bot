@@ -98,8 +98,8 @@ class MPesaConnector(ReceiptConnector):
     short_label = "M-Pesa"
     short_label_am = "ኤም-ፔሳ"
     input_example = "https://m-pesabusiness.safaricom.et/api/receipt/getReceipt?trxNo=..."
-    input_note = "Send the receipt link or the M-Pesa transaction number."
-    input_note_am = "የደረሰኝ ሊንኩን ወይም የኤም-ፔሳ የግብይት ቁጥሩን ይላኩ።"
+    input_note = "Send the receipt link or ID."
+    input_note_am = "የደረሰኝ ሊንኩን ወይም ቁጥሩን ይላኩ።"
     extra_field = None
 
     def extract_reference(self, text: str) -> tuple[str, dict[str, str]] | None:

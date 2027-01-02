@@ -49,8 +49,8 @@ class WegagenConnector(ReceiptConnector):
     short_label = "Wegagen"
     short_label_am = "ወጋገን"
     input_example = "https://transinfo.wegagenbanksc.com.et:8183/?id=<24-char>"
-    input_note = "Ask the customer for the full Wegagen receipt link from their SMS or app."
-    input_note_am = "ከSMS ወይም ከመተግበሪያው የተገኘውን ሙሉ የወጋገን ባንክ ሊንክ ይለጥፉ።"
+    input_note = "Send the receipt link."
+    input_note_am = "የደረሰኝ ሊንኩን ይላኩ።"
     extra_field = None
 
     def extract_reference(self, text: str) -> tuple[str, dict[str, str]] | None:

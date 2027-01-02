@@ -53,8 +53,8 @@ class BunnaConnector(ReceiptConnector):
     short_label = "Bunna"
     short_label_am = "ቡና"
     input_example = "https://online.bunnabanksc.com/receipt/#/<token>"
-    input_note = "Ask the customer for the full receipt link from their SMS or app and paste it here."
-    input_note_am = "ሙሉ የቡና ባንክ ደረሰኝ ሊንኩን ከደንበኛው ተቀብለው እዚህ ይለጥፉ።"
+    input_note = "Send the receipt link."
+    input_note_am = "የደረሰኝ ሊንኩን ይላኩ።"
     extra_field = None
 
     def extract_reference(self, text: str) -> tuple[str, dict[str, str]] | None:

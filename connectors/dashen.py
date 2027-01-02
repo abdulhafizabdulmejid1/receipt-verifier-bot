@@ -61,8 +61,8 @@ class DashenConnector(ReceiptConnector):
     short_label = "Dashen"
     short_label_am = "ዳሸን"
     input_example = "https://receipts.dashenbanksc.com/receipt/B22W..."
-    input_note = "Send the receipt link or the shorter FT number (not the long Transfer Reference)."
-    input_note_am = "የደረሰኝ ሊንኩን ወይም አጭሩን FT ቁጥር ይላኩ (ረጅሙን Transfer Reference አይደለም)።"
+    input_note = "Send the receipt link or FT number."
+    input_note_am = "የደረሰኝ ሊንኩን ወይም FT ቁጥሩን ይላኩ።"
     extra_field = None
 
     def extract_reference(self, text: str) -> tuple[str, dict[str, str]] | None:

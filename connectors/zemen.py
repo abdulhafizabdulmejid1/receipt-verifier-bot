@@ -85,8 +85,8 @@ class ZemenConnector(ReceiptConnector):
     short_label = "Zemen"
     short_label_am = "ዘመን"
     input_example = "https://share.zemenbank.com/ft/<24-char>/pdf"
-    input_note = "Ask the customer for the full receipt link shared from Zemen Bank and paste it here."
-    input_note_am = "ከዘመን ባንክ የተጋራውን ሙሉ የደረሰኝ ሊንክ ከደንበኛው ተቀብለው እዚህ ይለጥፉ።"
+    input_note = "Send the receipt link."
+    input_note_am = "የደረሰኝ ሊንኩን ይላኩ።"
     extra_field = None
 
     def extract_reference(self, text: str) -> tuple[str, dict[str, str]] | None:

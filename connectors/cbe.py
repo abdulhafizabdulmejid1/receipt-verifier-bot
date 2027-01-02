@@ -34,8 +34,8 @@ class CBEConnector(ReceiptConnector):
     short_label = "CBE"
     short_label_am = "CBE"
     input_example = "https://mbreciept.cbe.com.et/<ReceiptID>"
-    input_note = "Ask the customer to share the full receipt link from the CBE app and paste it here. The short FT number alone usually won't work."
-    input_note_am = "ደንበኛው ከCBE መተግበሪያው የደረሰኝ ሊንኩን እንዲልክልዎት ይጠይቁና እዚህ ይለጥፉ። አጭሩ FT ቁጥር ብቻውን አብዛኛውን ጊዜ አይሰራም።"
+    input_note = "Send the receipt link."
+    input_note_am = "የደረሰኝ ሊንኩን ይላኩ።"
     extra_field = None  # Never prompt seller for customer account digits.
 
     def __init__(self, *, enable_legacy_endpoint: bool = False, **kwargs: Any):
