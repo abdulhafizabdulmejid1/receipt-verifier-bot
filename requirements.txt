@@ -6,7 +6,6 @@ python-dotenv>=1.0,<2.0
 tzdata>=2024.1
 pypdf>=4.0,<6.0
 google-genai>=3.8.0
-zxing-cpp>=2.2,<4.0
 opencv-python-headless>=4.9,<6.0
 pillow>=10.0,<14.0
 pytesseract>=0.3.10,<1.0

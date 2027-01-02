@@ -200,10 +200,9 @@ async def main() -> None:
     ti = img_stack["tesseract"]
     if ti.available:
         logger.info(
-            "Image OCR stack: tesseract=%r langs=%s zxing-cpp=%s opencv=%s pillow=%s rapidocr=%s (%s)",
+            "Image OCR stack: tesseract=%r langs=%s opencv=%s pillow=%s rapidocr=%s (%s)",
             ti.version,
             ",".join(ti.languages) or "none",
-            img_stack["zxing_cpp"],
             img_stack["opencv"],
             img_stack["pillow"],
             img_stack["rapidocr"] or "missing",
@@ -213,10 +212,9 @@ async def main() -> None:
             logger.warning("Tesseract missing expected languages (eng/amh). Found: %s", ti.languages)
     else:
         logger.warning(
-            "Tesseract NOT available (%s)! Fallback rapidocr=%s zxing-cpp=%s opencv=%s",
+            "Tesseract NOT available (%s)! Fallback rapidocr=%s opencv=%s",
             ti.error,
             img_stack["rapidocr"] or "missing",
-            img_stack["zxing_cpp"],
             img_stack["opencv"],
         )
     try:

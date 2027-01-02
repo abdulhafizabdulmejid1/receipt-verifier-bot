@@ -197,7 +197,6 @@ def format_banks_guide(lang: str, registry: ConnectorRegistry) -> str:
     all_conns = registry.all()
     link_only = [c for c in all_conns if c.input_mode == "link_only"]
     link_or_id = [c for c in all_conns if c.input_mode in {"link_or_id", "id_only"}]
-    qr_only = [c for c in all_conns if c.input_mode == "qr_only"]
 
     lines = [t(lang, "banks_guide_title"), ""]
     for conn in link_only:
@@ -212,13 +211,6 @@ def format_banks_guide(lang: str, registry: ConnectorRegistry) -> str:
         name = html.escape(conn.get_short_label(lang))
         badge = html.escape(conn.get_mode_badge(lang))
         lines.append(f"{conn.get_mode_dot()} <b>{name}</b> = {badge}")
-
-    if qr_only:
-        lines.append("")
-        for conn in qr_only:
-            name = html.escape(conn.get_short_label(lang))
-            badge = html.escape(conn.get_mode_badge(lang))
-            lines.append(f"{conn.get_mode_dot()} <b>{name}</b> = {badge}")
 
     lines.append("")
     lines.append(t(lang, "banks_guide_footer"))

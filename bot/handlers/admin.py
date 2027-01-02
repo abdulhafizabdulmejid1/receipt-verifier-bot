@@ -241,7 +241,7 @@ async def msg_debugimage_photo(
         )
         chunks = format_debug_trace(analysis)
     except asyncio.TimeoutError:
-        chunks = ["⏱ <b>/debugimage</b> timed out after 25s while running QR/OCR passes."]
+        chunks = ["⏱ <b>/debugimage</b> timed out after 25s while running OCR passes."]
     except Exception as exc:
         chunks = [f"⚠️ <b>/debugimage</b> error: <code>{html.escape(type(exc).__name__)}: {html.escape(str(exc)[:300])}</code>"]
     finally:

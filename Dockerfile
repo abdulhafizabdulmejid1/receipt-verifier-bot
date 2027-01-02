@@ -18,15 +18,15 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt \
     && pip install --no-cache-dir --no-deps rapidocr-onnxruntime==1.4.4
 
-# Fail loudly at build time if Tesseract, eng/amh traineddata, or QR/OCR libs are missing.
+# Fail loudly at build time if Tesseract, eng/amh traineddata, or OCR libs are missing.
 RUN set -e; \
-    echo "=== Verifying Tesseract & QR/OCR Stack ==="; \
+    echo "=== Verifying Tesseract & OCR Stack ==="; \
     tesseract --version; \
     LANGS="$(tesseract --list-langs)"; \
     echo "$LANGS"; \
     echo "$LANGS" | grep -Eq '^eng[[:space:]]*$' || { echo "ERROR: tesseract eng traineddata missing!" >&2; exit 1; }; \
     echo "$LANGS" | grep -Eq '^amh[[:space:]]*$' || { echo "ERROR: tesseract amh traineddata missing!" >&2; exit 1; }; \
-    python -c "import zxingcpp, cv2, PIL, pytesseract; from rapidocr_onnxruntime import RapidOCR; RapidOCR(); print('Image stack OK: cv2=' + cv2.__version__)"
+    python -c "import cv2, PIL, pytesseract; from rapidocr_onnxruntime import RapidOCR; RapidOCR(); print('OCR stack OK: cv2=' + cv2.__version__)"
 
 COPY . .
 

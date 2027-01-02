@@ -106,7 +106,7 @@ class ReceiptConnector(ABC):
     provider_id: str = ""
     display_name: str = ""
     display_name_am: str = ""
-    # "link_only" | "link_or_id" | "id_only" | "qr_only"
+    # "link_only" | "link_or_id" | "id_only"
     input_mode: str = "link_only"
     short_label: str = ""
     short_label_am: str = ""
@@ -162,7 +162,6 @@ class ReceiptConnector(ABC):
             "link_only": ("ሊንክ ብቻ", "LINK ONLY"),
             "link_or_id": ("ሊንክ / ቁጥር", "LINK / ID"),
             "id_only": ("ቁጥር ብቻ", "ID ONLY"),
-            "qr_only": ("QR ብቻ", "QR ONLY"),
         }
         am, en = labels.get(self.input_mode, ("ሊንክ ብቻ", "LINK ONLY"))
         return am if lang == "am" else en
@@ -172,7 +171,6 @@ class ReceiptConnector(ABC):
             "link_only": "🔵",
             "link_or_id": "🟢",
             "id_only": "🟢",
-            "qr_only": "🟣",
         }
         return dots.get(self.input_mode, "🔵")
 
