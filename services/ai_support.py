@@ -91,7 +91,7 @@ class AISupportService:
             "  • Awash, BoA, Bunna, Zemen, Wegagen, Abay, CBE Birr, eBirr (Nib, Ahadu, COOPay, KAAFI): need the full receipt link from the customer's SMS or app — a number alone won't open those receipts.\n"
             "  • Dashen & Amhara: accept the receipt link or the FT number (for Dashen, not the longer Transfer Reference).\n"
             "  • Siinqee: keeps upper/lower case letters as-is, and Siinqee links only open a few times.\n"
-            "- Photos, screenshots, and QR codes are NOT scanned — users always paste the link or number as text.\n"
+            "- Screenshots and photos: users can send a receipt screenshot or image FILE (uncompressed is sharper!). The bot reads the QR code or transaction ID and then checks directly with the bank — it NEVER marks a payment VALID from the picture alone. For CBE, if the screenshot only shows a short FT number and no readable QR link, the bot asks for the full receipt share link from the CBE app.\n"
             "- What results show: confirmed payments show the bank, reference number, amount, sender, receiver, and date (account/phone numbers are partially hidden for privacy). If a receipt was checked before, the bot gently warns the seller so the same receipt isn't reused.\n"
             "- What results and errors mean (explain simply and kindly when asked):\n"
             "  • 'Receipt not found' / 'ደረሰኙ አልተገኘም': the bank couldn't find that receipt. Ask them to double-check the link/number for typos.\n"

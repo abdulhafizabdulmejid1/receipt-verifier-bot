@@ -8,3 +8,7 @@ class VerifyFlow(StatesGroup):
 
 class SupportFlow(StatesGroup):
     chatting = State()
+
+
+class AdminFlow(StatesGroup):
+    waiting_debug_image = State()

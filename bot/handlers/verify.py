@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import html
+import io
 import logging
 
-from aiogram import F, Router
+from aiogram import Bot, F, Router
+from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
@@ -16,6 +19,13 @@ from db.session import Database
 from locales import t
 from services.ai_support import AISupportService, looks_like_natural_question
 from services.config import Settings
+from services.receipt_image import (
+    analyze_receipt_image,
+    get_display_source,
+    get_provider_display_label,
+    is_image_document,
+    pick_largest_photo,
+)
 from services.verifier import VerificationService
 
 logger = logging.getLogger(__name__)
@@ -72,9 +82,12 @@ async def _run_and_edit_result(
     verifier: VerificationService,
     registry: ConnectorRegistry,
     ai_support: AISupportService | None = None,
+    header_prefix: str | None = None,
+    status_msg: Message | None = None,
 ) -> None:
     """Reply 'Checking...' and edit it with the final result (hard-capped timeout)."""
-    status_msg = await message.answer(t(lang, "checking"))
+    if status_msg is None:
+        status_msg = await message.answer(t(lang, "checking"))
     conn = registry.get(provider_id)
     p_label = conn.short_label or conn.display_name if conn else provider_id.upper()
     try:
@@ -113,6 +126,9 @@ async def _run_and_edit_result(
             provider=html.escape(provider_id.upper()),
             reason=t(lang, "err_reason_unknown"),
         )
+
+    if header_prefix:
+        rendered = f"{header_prefix}\n\n{rendered}"
 
     try:
         await status_msg.edit_text(rendered, reply_markup=main_menu_kb(lang))
@@ -297,18 +313,127 @@ async def msg_reference(
     )
 
 
-@router.message(F.photo)
-@router.message(F.document, F.document.mime_type.startswith("image/"))
-async def msg_photo_disabled(
+@router.message(
+    StateFilter("*"),
+    lambda msg: bool(msg.photo) or is_image_document(msg.document),
+)
+async def msg_receipt_image(
     message: Message,
+    state: FSMContext,
+    bot: Bot,
     db: Database,
+    registry: ConnectorRegistry,
+    verifier: VerificationService,
+    ai_support: AISupportService,
     settings: Settings,
 ) -> None:
     user = db.get_or_create_user(message.from_user.id, default_language=settings.default_language)
     if user.is_banned:
+        await state.clear()
         await message.answer(t(user.language, "banned_message"))
         return
-    await message.answer(t(user.language, "photo_disabled"), reply_markup=main_menu_kb(user.language))
+
+    status_msg = await message.answer(t(user.language, "img_checking"))
+    buf = io.BytesIO()
+    source_kind = "photo"
+    selected_info: str | None = None
+    try:
+        if message.photo:
+            largest, selected_info = pick_largest_photo(list(message.photo))
+            await bot.download(largest, destination=buf)
+        else:
+            source_kind = "document"
+            selected_info = f"{message.document.file_name or 'unnamed'} ({message.document.file_size or '?'} B)"
+            await bot.download(message.document, destination=buf)
+        image_bytes = buf.getvalue()
+        analysis = await asyncio.wait_for(
+            asyncio.to_thread(
+                analyze_receipt_image,
+                image_bytes,
+                registry,
+                source_kind=source_kind,
+                selected_photo_info=selected_info,
+                debug=False,
+            ),
+            timeout=25.0,
+        )
+    except asyncio.TimeoutError:
+        await state.clear()
+        timeout_txt = t(user.language, "img_timeout")
+        try:
+            await status_msg.edit_text(timeout_txt, reply_markup=main_menu_kb(user.language))
+        except Exception:
+            await message.answer(timeout_txt, reply_markup=main_menu_kb(user.language))
+        return
+    except Exception as exc:
+        logger.warning("Receipt image read failed: %s", type(exc).__name__)
+        await state.clear()
+        err_txt = t(user.language, "img_unreadable")
+        try:
+            await status_msg.edit_text(err_txt, reply_markup=main_menu_kb(user.language))
+        except Exception:
+            await message.answer(err_txt, reply_markup=main_menu_kb(user.language))
+        return
+    finally:
+        buf.close()
+
+    await state.clear()
+    if analysis.decision == "verify" and analysis.chosen is not None:
+        cand = analysis.chosen
+        src_label = get_display_source(cand)
+        read_header = t(
+            user.language,
+            "img_read_header",
+            ref=html.escape(cand.reference),
+            source=src_label,
+        )
+        try:
+            await status_msg.edit_text(f"{read_header}\n\n{t(user.language, 'checking')}")
+        except Exception:
+            pass
+        await _run_and_edit_result(
+            message,
+            lang=user.language,
+            user_id=user.user_id,
+            provider_id=cand.provider_id,
+            reference=cand.reference,
+            extra=cand.extra,
+            verifier=verifier,
+            registry=registry,
+            ai_support=ai_support,
+            header_prefix=read_header,
+            status_msg=status_msg,
+        )
+        return
+
+    if analysis.decision == "need_link" and analysis.chosen is not None:
+        cand = analysis.chosen
+        src_label = get_display_source(cand)
+        provider_label = get_provider_display_label(cand, registry, user.language)
+        if ai_support is not None:
+            ai_support.record_last_issue(
+                user.user_id,
+                provider_label,
+                f"read bare ID {cand.reference} from image without receipt link",
+            )
+        msg_text = t(
+            user.language,
+            "img_need_link",
+            ref=html.escape(cand.reference),
+            source=src_label,
+            provider=html.escape(provider_label),
+        )
+        try:
+            await status_msg.edit_text(msg_text, reply_markup=main_menu_kb(user.language))
+        except Exception:
+            await message.answer(msg_text, reply_markup=main_menu_kb(user.language))
+        return
+
+    unreadable_txt = t(user.language, "img_unreadable")
+    try:
+        await status_msg.edit_text(unreadable_txt, reply_markup=main_menu_kb(user.language))
+    except Exception:
+        await message.answer(unreadable_txt, reply_markup=main_menu_kb(user.language))
 
 
 # Direct paste anywhere: auto-detect link/ID/SMS or answer questions with AI.

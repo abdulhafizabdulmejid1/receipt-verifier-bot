@@ -65,7 +65,7 @@
   "lang_updated": "✅ Switched to English.",
   "cancelled": "Cancelled.",
   "banks_guide_title": "🔵 = LINK ONLY  |  🟢 = LINK / ID",
-  "banks_guide_footer": "<i>No photo or QR scanning.</i>",
+  "banks_guide_footer": "<i>You can also send a receipt screenshot (QR or text).</i>",
   "support_intro_ai": "👋 Hi! How can I help you today?\n\nAsk me anything in Amharic or English — I'm happy to chat and help. 😊",
   "support_intro_no_ai": "👋 Hi! Just paste a receipt link right here and I'll verify it for you right away.",
   "support_thinking": "💬 Thinking...",
@@ -83,5 +83,12 @@
   "admin_alert_down": "🚨 <b>Bank down: {provider}</b>\nFailures: {threshold}\n<code>{error}</code>",
   "btn_reset_provider": "♻️ Reset {provider}",
   "provider_reset_ok": "✅ <b>{provider}</b> is back up.",
-  "photo_disabled": "ℹ️ No photo or QR scanning. Send the receipt link."
+  "photo_disabled": "ℹ️ No photo or QR scanning. Send the receipt link.",
+  "img_checking": "📷 Reading QR and text from image...",
+  "img_read_header": "📷 Read from image: <code>{ref}</code> ({source})",
+  "img_need_link": "📷 Read from image: <code>{ref}</code> ({source})\n\nℹ️ <b>{provider}</b> cannot be verified from the short ID alone — it needs the full receipt <b>link</b> (or a clear QR containing the link). Please ask the customer to share the receipt link from their bank app and paste it here.",
+  "img_unreadable": "⚠️ Could not read a QR code or transaction ID from this image.\n\nI tried both QR decoding and text reading (OCR). Please:\n• Send the image as a <b>FILE</b> (without Telegram compression)\n• Crop tightly to the receipt\n• Or paste the receipt link / ID directly.",
+  "img_timeout": "⏱ Reading the image took too long. Please send it as a <b>FILE</b>, crop to the receipt, or paste the link / ID.",
+  "debugimage_prompt": "🔬 Send the next receipt <b>photo</b> or <b>image FILE</b> — I'll reply with the full QR & OCR trace.",
+  "debugimage_working": "🔬 Running full /debugimage trace..."
 }

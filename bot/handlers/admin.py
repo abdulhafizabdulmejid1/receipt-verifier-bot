@@ -1,17 +1,27 @@
 from __future__ import annotations
 
+import asyncio
 import html
+import io
 
-from aiogram import F, Router
-from aiogram.filters import Command
+from aiogram import Bot, F, Router
+from aiogram.filters import Command, StateFilter
+from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
 from bot.keyboards import admin_providers_kb
+from bot.states import AdminFlow
 from connectors.registry import ConnectorRegistry
 from db.session import Database
 from locales import t
 from services.circuit_breaker import CircuitBreaker
 from services.config import Settings
+from services.receipt_image import (
+    analyze_receipt_image,
+    format_debug_trace,
+    is_image_document,
+    pick_largest_photo,
+)
 
 router = Router(name="admin")
 
@@ -170,6 +180,79 @@ async def cmd_debug(
             f"  • {t(user.language, 'debug_last_error')}: <code>{last_err}</code>{last_err_at}\n"
         )
     await message.answer("\n".join(lines))
+
+
+@router.message(Command("debugimage"))
+async def cmd_debugimage(
+    message: Message,
+    state: FSMContext,
+    db: Database,
+    settings: Settings,
+) -> None:
+    user = db.get_or_create_user(message.from_user.id, default_language=settings.default_language)
+    if not _is_admin(user.user_id, settings):
+        await message.answer(t(user.language, "admin_only"))
+        return
+    await state.set_state(AdminFlow.waiting_debug_image)
+    await message.answer(t(user.language, "debugimage_prompt"))
+
+
+@router.message(
+    StateFilter(AdminFlow.waiting_debug_image),
+    lambda msg: bool(msg.photo) or is_image_document(msg.document),
+)
+async def msg_debugimage_photo(
+    message: Message,
+    state: FSMContext,
+    bot: Bot,
+    db: Database,
+    registry: ConnectorRegistry,
+    settings: Settings,
+) -> None:
+    user = db.get_or_create_user(message.from_user.id, default_language=settings.default_language)
+    await state.clear()
+    if not _is_admin(user.user_id, settings):
+        await message.answer(t(user.language, "admin_only"))
+        return
+
+    status_msg = await message.answer(t(user.language, "debugimage_working"))
+    buf = io.BytesIO()
+    source_kind = "photo"
+    selected_info: str | None = None
+    try:
+        if message.photo:
+            largest, selected_info = pick_largest_photo(list(message.photo))
+            await bot.download(largest, destination=buf)
+        else:
+            source_kind = f"document ({message.document.mime_type or 'unknown'})"
+            selected_info = f"{message.document.file_name or 'unnamed'} ({message.document.file_size or '?'} B)"
+            await bot.download(message.document, destination=buf)
+        image_bytes = buf.getvalue()
+        analysis = await asyncio.wait_for(
+            asyncio.to_thread(
+                analyze_receipt_image,
+                image_bytes,
+                registry,
+                source_kind=source_kind,
+                selected_photo_info=selected_info,
+                debug=True,
+            ),
+            timeout=25.0,
+        )
+        chunks = format_debug_trace(analysis)
+    except asyncio.TimeoutError:
+        chunks = ["⏱ <b>/debugimage</b> timed out after 25s while running QR/OCR passes."]
+    except Exception as exc:
+        chunks = [f"⚠️ <b>/debugimage</b> error: <code>{html.escape(type(exc).__name__)}: {html.escape(str(exc)[:300])}</code>"]
+    finally:
+        buf.close()
+
+    try:
+        await status_msg.edit_text(chunks[0])
+    except Exception:
+        await message.answer(chunks[0])
+    for extra_chunk in chunks[1:]:
+        await message.answer(extra_chunk)
 
 
 @router.message(Command("providers"))

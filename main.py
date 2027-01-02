@@ -22,6 +22,7 @@ from services.ai_support import AISupportService
 from services.circuit_breaker import CircuitBreaker
 from services.config import load_settings
 from services.masking import redact_accounts_in_text
+from services.receipt_image import RAPIDOCR_MEMORY_NOTE, probe_image_stack
 from services.verifier import VerificationService
 
 
@@ -195,6 +196,29 @@ async def main() -> None:
         settings.cheki_fallback_enabled,
         bool(settings.gemini_api_key),
     )
+    img_stack = probe_image_stack()
+    ti = img_stack["tesseract"]
+    if ti.available:
+        logger.info(
+            "Image OCR stack: tesseract=%r langs=%s zxing-cpp=%s opencv=%s pillow=%s rapidocr=%s (%s)",
+            ti.version,
+            ",".join(ti.languages) or "none",
+            img_stack["zxing_cpp"],
+            img_stack["opencv"],
+            img_stack["pillow"],
+            img_stack["rapidocr"] or "missing",
+            RAPIDOCR_MEMORY_NOTE,
+        )
+        if not {"eng", "amh"}.issubset(set(ti.languages)):
+            logger.warning("Tesseract missing expected languages (eng/amh). Found: %s", ti.languages)
+    else:
+        logger.warning(
+            "Tesseract NOT available (%s)! Fallback rapidocr=%s zxing-cpp=%s opencv=%s",
+            ti.error,
+            img_stack["rapidocr"] or "missing",
+            img_stack["zxing_cpp"],
+            img_stack["opencv"],
+        )
     try:
         await dp.start_polling(bot)
     finally:
