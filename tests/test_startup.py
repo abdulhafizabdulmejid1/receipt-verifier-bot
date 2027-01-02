@@ -26,6 +26,12 @@ def test_build_dispatcher_startup_smoke():
             "abay",
             "siinqee",
             "zamzam",
+            "cbebirr",
+            "nib",
+            "ahadu",
+            "coopay",
+            "kaafi",
+            "ebirr",
         }
         assert [r.name for r in dp.sub_routers] == ["start", "admin", "history", "settings", "verify"]
     finally:

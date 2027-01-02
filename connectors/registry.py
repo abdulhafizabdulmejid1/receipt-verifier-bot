@@ -63,6 +63,12 @@ class ConnectorRegistry:
             "abay": 10,
             "siinqee": 11,
             "zamzam": 12,
+            "cbebirr": 13,
+            "nib": 14,
+            "ahadu": 15,
+            "coopay": 16,
+            "kaafi": 17,
+            "ebirr": 18,
         }
         return sorted(
             self._connectors.values(),

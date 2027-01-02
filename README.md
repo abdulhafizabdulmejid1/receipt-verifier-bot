@@ -1,6 +1,6 @@
 # Ethiopian Payment Receipt Verifier Telegram Bot
 
-A lightweight Python (`aiogram 3`) Telegram bot that helps Ethiopian sellers verify payment receipts across **13 Ethiopian banks and wallets** — with **link-first verification** and clear per-bank format badges (**Link only** vs **Link/ID**).
+A lightweight Python (`aiogram 3`) Telegram bot that helps Ethiopian sellers verify payment receipts across **19 Ethiopian banks and wallets** — **100% free & unlimited**, with native blue/green buttons and friendly Gemini AI support.
 
 - **Photo / QR / OCR verification is intentionally disabled** to keep the bot fast, lightweight on free-tier hosting (no OpenCV / Tesseract / Pillow), and free from screenshot misreads. Sending a photo replies politely with instructions to paste the receipt link (or ID for supported banks).
 - **Clean link-first menus:** Bank buttons show just the bank name; after tapping a bank, the bot tells you cleanly whether it needs a link or number (no messy example URLs). Tap **Support / AI** (or send `/banks`) to see the color-coded column (`🔵` = `LINK ONLY`, `🟢` = `LINK / ID`) and chat with Gemini AI support in natural Amharic or English once `GEMINI_API_KEY` is set.
@@ -21,6 +21,12 @@ A lightweight Python (`aiogram 3`) Telegram bot that helps Ethiopian sellers ver
 | **Zemen Bank** | `https://share.zemenbank.com/ft/<24-char>/pdf` | Requires 24-char share token |
 | **Wegagen Bank** | `https://transinfo.wegagenbanksc.com.et:8183/?id=<24-char>` | Requires 24-char share ID |
 | **Abay Bank** | `https://abaymobile.com.et/info/<27-char>` | Requires 27-char share token |
+| **CBE Birr** | `https://cbepay1.cbe.com.et/aureceipt?TID=<REF>&PH=<PHONE>` | Needs full link so phone number isn't typed manually |
+| **Nib Bank** | `https://receipt.ebirr.com/nib/<token>` | eBirr link-only receipt page |
+| **Ahadu Bank** | `https://receipt.ebirr.com/ahadu/<token>` | eBirr link-only receipt page |
+| **COOPay (Coopbank)** | `https://receipt.ebirr.com/coopay/<token>` | eBirr link-only receipt page |
+| **KAAFI** | `https://receipt.ebirr.com/kaafimf/<token>` | eBirr link-only receipt page |
+| **eBirr** | `https://receipt.ebirr.com/<tenant>/<token>` | Generic eBirr link-only receipt page |
 
 ### Link or ID (`ሊንክ/ቁጥር`) — receipt link preferred; ID also accepted
 | Provider | Example Link | Note |

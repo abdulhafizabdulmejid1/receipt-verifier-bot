@@ -1,0 +1,14 @@
+{
+  "provider_id": "cbebirr",
+  "display_name": "CBE Birr",
+  "display_name_am": "ሲቢኢ ብር (CBE Birr)",
+  "receipt_url_template": "https://cbepay1.cbe.com.et/aureceipt?TID={tid}&PH={phone}",
+  "url_regex": "https?://cbepay[12]?\\.cbe\\.com\\.et/aureceipt\\?[^\\s\"']*\\bTID=([A-Za-z0-9]{8,16})[^\\s\"']*\\bPH=(\\+?\\d{9,12})",
+  "url_regex_rev": "https?://cbepay[12]?\\.cbe\\.com\\.et/aureceipt\\?[^\\s\"']*\\bPH=(\\+?\\d{9,12})[^\\s\"']*\\bTID=([A-Za-z0-9]{8,16})",
+  "reference_regex": "^[A-Za-z0-9]{8,16}\\|251[79]\\d{8}$",
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    "Accept": "application/pdf,*/*;q=0.8"
+  },
+  "default_currency": "ETB"
+}

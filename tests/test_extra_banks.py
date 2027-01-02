@@ -27,7 +27,7 @@ def _client(handler) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
 
-def test_registry_discovers_all_13_providers_and_urls():
+def test_registry_discovers_all_19_providers_and_urls():
     reg = build_default_registry()
     assert set(reg.ids()) == {
         "telebirr",
@@ -43,6 +43,12 @@ def test_registry_discovers_all_13_providers_and_urls():
         "abay",
         "siinqee",
         "zamzam",
+        "cbebirr",
+        "nib",
+        "ahadu",
+        "coopay",
+        "kaafi",
+        "ebirr",
     }
 
     assert reg.auto_detect("https://cs.bankofabyssinia.com/slip/?trx=FT26000ABCDE")[0].provider_id == "boa"
@@ -56,6 +62,12 @@ def test_registry_discovers_all_13_providers_and_urls():
     assert reg.auto_detect("https://receipts.siinqeebank.com:871/generate/12B004k262950001")[0].provider_id == "siinqee"
     assert reg.auto_detect("https://abaymobile.com.et/info/000FTRM25000000112345678901")[0].provider_id == "abay"
     assert reg.auto_detect("https://receipt.zamzambank.com.et/receipt/12345678")[0].provider_id == "zamzam"
+    assert reg.auto_detect("https://cbepay1.cbe.com.et/aureceipt?TID=DTS41AB2C90&PH=251911223344")[0].provider_id == "cbebirr"
+    assert reg.auto_detect("https://receipt.ebirr.com/nib/TESTTOKEN12345")[0].provider_id == "nib"
+    assert reg.auto_detect("https://receipt.ebirr.com/ahadu/TESTTOKEN12345")[0].provider_id == "ahadu"
+    assert reg.auto_detect("https://receipt.ebirr.com/coopay/TESTTOKEN12345")[0].provider_id == "coopay"
+    assert reg.auto_detect("https://receipt.ebirr.com/kaafimf/TESTTOKEN12345")[0].provider_id == "kaafi"
+    assert reg.auto_detect("https://receipt.ebirr.com/wegagen/TESTTOKEN12345")[0].provider_id == "ebirr"
 
 
 @pytest.mark.asyncio
@@ -347,3 +359,60 @@ async def test_dashen_wegagen_siinqee_abay_zamzam():
 
     zz_null = ZamZamConnector(client=_client(lambda req: httpx.Response(200, text="null")), max_retries=0)
     assert (await zz_null.verify("99999999")).status == VerificationStatus.NOT_FOUND
+
+
+@pytest.mark.asyncio
+async def test_ebirr_partners_and_cbebirr():
+    from connectors.cbebirr import CBEBirrConnector
+    from connectors.nib import NibConnector
+
+    # Real captured eBirr Not Found Page
+    bad_html = (FIXTURES / "ebirr_invalid.html").read_text(encoding="utf-8")
+    nib_bad = NibConnector(client=_client(lambda req: httpx.Response(200, text=bad_html)), max_retries=0)
+    assert (await nib_bad.verify("nib/TESTTOKEN12345")).status == VerificationStatus.NOT_FOUND
+
+    ok_html = """
+    <html><body><table>
+      <tr><td>Sender Name</td><td>Alice Sender</td></tr>
+      <tr><td>Sender Ebirr no.</td><td>251911000001</td></tr>
+      <tr><td>Receiver Name</td><td>Bob Shop</td></tr>
+      <tr><td>Receiver Account/Mobile</td><td>251922000002</td></tr>
+      <tr><td>Amount</td><td>750.00 ETB</td></tr>
+      <tr><td>DATE:</td><td>2026-12-30</td></tr>
+      <tr><td>RECEIPT NO:</td><td>EB123456</td></tr>
+    </table></body></html>
+    """
+    nib_ok = NibConnector(client=_client(lambda req: httpx.Response(200, text=ok_html)), max_retries=0)
+    res_nib = await nib_ok.verify("nib/REALTOKEN123")
+    assert res_nib.status == VerificationStatus.VALID
+    assert res_nib.amount == pytest.approx(750.0)
+    assert res_nib.sender_account == "2519****0001"
+
+    # CBE Birr link parsing (both parameter orders) + PDF text parser + empty shell NOT FOUND
+    cb = CBEBirrConnector(
+        client=_client(lambda req: httpx.Response(200, text="<html>Telerik ReportViewer shell</html>")),
+        max_retries=0,
+    )
+    assert cb.extract_reference("https://cbepay1.cbe.com.et/aureceipt?TID=DTS41AB2C90&PH=0911223344") == (
+        "DTS41AB2C90|251911223344",
+        {},
+    )
+    assert cb.extract_reference("https://cbepay1.cbe.com.et/aureceipt?PH=251911223344&TID=DTS41AB2C90") == (
+        "DTS41AB2C90|251911223344",
+        {},
+    )
+    assert (await cb.verify("DTS41AB2C90|251911223344")).status == VerificationStatus.NOT_FOUND
+
+    pdf_text = (
+        "VAT Invoice/ Customer Receipt\n"
+        "Debit Account: 0911223344 - Alice Sender\n"
+        "Credit Account: 1000123456789 - Bob Shop\n"
+        "Transaction Status: Completed\n"
+        "Receipt Number: DTS41AB2C90\n"
+        "Transaction Date: 12/30/2026 10:15:00 AM\n"
+        "Total Paid Amount: 400.00\n"
+    )
+    res_cb = cb.parse_pdf_text("DTS41AB2C90", pdf_text)
+    assert res_cb.status == VerificationStatus.VALID
+    assert res_cb.amount == pytest.approx(400.0)
+    assert res_cb.sender_account == "09****3344"

@@ -203,3 +203,16 @@ Measured directly from this machine (`Python` diagnostic script, no proxy env va
 | **ZamZam Bank** | Receipt link (`receipt.zamzambank.com.et/receipt/{id}`) or numeric ID | JSON | Added (`zamzam.py`); test on AletCloud |
 
 > **Why Awash `261227100913336` failed:** It is **not** a bug in the bot. AwashPay's SMS URL is `https://awashpay.awashbank.com:8225/-2KLI2N773S-<counter>` (where `2KLI2N773S` is base-36 of `261227100913336`, plus a 6-char server counter token that only appears in the SMS link). The bot now immediately explains this in Amharic/English without wasting a network call.
+
+---
+
+## 5. Additional Banks Probed (`2027-01-02`, expanded to 19 providers)
+
+| Provider | Endpoint | Live Probe Result | Added? |
+| --- | --- | --- | --- |
+| **eBirr** (`ebirr`) + **Nib** (`nib`), **Ahadu** (`ahadu`), **COOPay** (`coopay`), **KAAFI** (`kaafi`) | `https://receipt.ebirr.com/{tenant}/{token}` | **HTTP `200`** live (`Not Found Page`, saved in `tests/fixtures/ebirr_invalid.html`) | **YES** (Link only) |
+| **CBE Birr** (`cbebirr`) | `https://cbepay1.cbe.com.et/aureceipt?TID={ref}&PH={phone}` | Timed out from local Wi-Fi today; PDF schema verified in `1RB/cheki` against 2 real receipts | **YES** (Link only) |
+| **Hijra Bank** | `https://receipt.hijradigital.com/pdf?refNo={REFNO}` | SSL error: **`certificate has expired`** | **NO** (unsafe TLS) |
+| **Rammis Bank** | `https://invoice.rammisbank.et/pdf?refNo={REFNO}` | `ConnectTimeout` | **NO** (unreachable) |
+| **Berhan Bank** | `https://transactioninfo.berhanonline.et/ereceipt/{ref}.pdf` | `ConnectTimeout` | **NO** (unreachable) |
+| **Oromia Bank** | `https://obinfo.oromiabank.com/` | HTTP `200` landing portal only — no verified receipt endpoint | **NO** (no receipt API) |

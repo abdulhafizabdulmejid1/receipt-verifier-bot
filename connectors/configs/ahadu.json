@@ -1,0 +1,14 @@
+{
+  "provider_id": "ahadu",
+  "display_name": "Ahadu Bank",
+  "display_name_am": "አሐዱ ባንክ (Ahadu)",
+  "receipt_url_template": "https://receipt.ebirr.com/{tenant}/{token}",
+  "url_regex": "https?://receipt\\.ebirr\\.com/(ahadu)/([A-Za-z0-9_=-]{4,128})",
+  "reference_regex": "^ahadu/[A-Za-z0-9_=-]{4,128}$",
+  "not_found_phrases": ["not found page", "color: red", "receipt not found"],
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    "Accept": "text/html,application/xhtml+xml,*/*;q=0.8"
+  },
+  "default_currency": "ETB"
+}

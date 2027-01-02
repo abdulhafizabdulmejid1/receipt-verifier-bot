@@ -1,0 +1,15 @@
+{
+  "provider_id": "ebirr",
+  "display_name": "eBirr",
+  "display_name_am": "ኢ-ብር (eBirr)",
+  "allowed_tenants": ["nib", "ahadu", "kaafimf", "coopay", "wegagen", "siinqee"],
+  "receipt_url_template": "https://receipt.ebirr.com/{tenant}/{token}",
+  "url_regex": "https?://receipt\\.ebirr\\.com/(nib|ahadu|kaafimf|coopay|wegagen|siinqee)/([A-Za-z0-9_=-]{4,128})",
+  "reference_regex": "^(nib|ahadu|kaafimf|coopay|wegagen|siinqee)/[A-Za-z0-9_=-]{4,128}$",
+  "not_found_phrases": ["not found page", "color: red", "receipt not found"],
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    "Accept": "text/html,application/xhtml+xml,*/*;q=0.8"
+  },
+  "default_currency": "ETB"
+}

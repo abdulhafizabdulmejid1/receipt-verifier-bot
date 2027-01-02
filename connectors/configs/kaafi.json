@@ -1,0 +1,14 @@
+{
+  "provider_id": "kaafi",
+  "display_name": "KAAFI",
+  "display_name_am": "ካፊ (KAAFI)",
+  "receipt_url_template": "https://receipt.ebirr.com/{tenant}/{token}",
+  "url_regex": "https?://receipt\\.ebirr\\.com/(kaafimf)/([A-Za-z0-9_=-]{4,128})",
+  "reference_regex": "^kaafimf/[A-Za-z0-9_=-]{4,128}$",
+  "not_found_phrases": ["not found page", "color: red", "receipt not found"],
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    "Accept": "text/html,application/xhtml+xml,*/*;q=0.8"
+  },
+  "default_currency": "ETB"
+}

@@ -54,7 +54,7 @@ def test_clean_menus_no_banks_button_and_bank_names_only():
             for b in row
             if b.callback_data.startswith("provider:")
         ]
-        assert len(bank_btns) == 13
+        assert len(bank_btns) == 19
         for btn in bank_btns:
             assert "link" not in btn.text.lower()
             assert "ሊንክ" not in btn.text

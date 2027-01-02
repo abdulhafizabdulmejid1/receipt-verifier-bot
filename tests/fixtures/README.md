@@ -6,4 +6,4 @@
 - `cbe_changed.json`: **Synthetic fixture** simulating an incompatible CBE JSON schema change.
 - `telebirr_valid.html`: **Synthetic fixture** modeled on public bilingual Telebirr receipt table labels (live `transactioninfo.ethiotelecom.et` receipts were verified directly from AletCloud in AS24757).
 - `telebirr_invalid.html` / `telebirr_changed.html`: **Synthetic fixtures** simulating not-found and changed Telebirr HTML layouts.
-- `awash_invalid.html`, `boa_invalid.json`, `bunna_failure.json`, `mpesa_invalid.json`, `zemen_invalid.json`, `amhara_500_error.json`: **REAL error/invalid responses** captured from public endpoints during Step 0 / follow-up probes (names/accounts absent).
+- `awash_invalid.html`, `boa_invalid.json`, `bunna_failure.json`, `mpesa_invalid.json`, `zemen_invalid.json`, `amhara_500_error.json`, `ebirr_invalid.html`: **REAL error/invalid responses** captured from public endpoints during Step 0 / follow-up probes (names/accounts absent).
