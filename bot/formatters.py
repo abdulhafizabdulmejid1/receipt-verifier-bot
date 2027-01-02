@@ -21,7 +21,12 @@ _STATUS_KEY_MAP = {
 }
 
 
-def _short_error_reason(lang: str, error_code: str | None) -> str:
+def _short_error_reason(
+    lang: str,
+    error_code: str | None,
+    *,
+    suggest_receipt_link: bool = False,
+) -> str:
     if error_code == "timeout":
         return t(lang, "err_reason_timeout")
     if error_code == "connect_error":
@@ -29,7 +34,8 @@ def _short_error_reason(lang: str, error_code: str | None) -> str:
     if error_code == "rate_limited":
         return t(lang, "err_reason_rate_limited")
     if error_code == "cbe_not_returned":
-        return t(lang, "err_reason_cbe_not_returned")
+        key = "err_reason_cbe_not_returned" if suggest_receipt_link else "err_reason_cbe_link_not_returned"
+        return t(lang, key)
     if error_code in {"http_500", "http_502", "http_503", "http_504"}:
         return t(lang, "err_reason_http_5xx", code=error_code.split("_", 1)[1])
     if error_code and error_code.startswith("http_"):
@@ -100,8 +106,18 @@ def format_result(
         lines.append(f"{t(lang, 'field_provider')}: <b>{provider_name}</b>")
         lines.append(f"{t(lang, 'field_reference')}: <code>{html.escape(res.reference)}</code>")
         lines.append("")
-        reason = _short_error_reason(lang, res.error_code)
-        lines.append(t(lang, "provider_error_detail", provider=provider_name, reason=html.escape(reason)))
+        reason = _short_error_reason(
+            lang,
+            res.error_code,
+            suggest_receipt_link=res.suggest_receipt_link,
+        )
+        # In Amharic, "ከየኢትዮጵያ..." reads awkwardly; drop leading "የ" after "ከ".
+        display_for_ke = (
+            provider_name[1:]
+            if lang == "am" and provider_name.startswith("የ") and len(provider_name) > 1
+            else provider_name
+        )
+        lines.append(t(lang, "provider_error_detail", provider=display_for_ke, reason=html.escape(reason)))
         if res.suggest_receipt_link:
             lines.append("")
             tip_key = "cbe_ask_customer_link" if res.provider == "cbe" else "provider_ask_customer_link"

@@ -445,7 +445,7 @@ class CBEConnector(ReceiptConnector):
                 reference=ref,
                 error_code=err_code,
                 response_time_ms=elapsed_ms,
-                suggest_receipt_link=True,
+                suggest_receipt_link=is_ft,
                 message=err_detail,
                 counts_as_provider_failure=counts_failure,
             )

@@ -64,6 +64,20 @@ async def test_cbe_real_502_is_provider_error_never_not_found():
     assert res.suggest_receipt_link is True
     assert attempts == 1  # CBE's structured 502 should not retry or falsely mark CBE DOWN
 
+    # Already using a v2-... QR/app link -> do NOT tell the seller to ask for the link again.
+    res_v2 = await conn.verify("v2-hfHCxOyI0gAMb64Mq3Xw")
+    assert res_v2.status == VerificationStatus.PROVIDER_ERROR
+    assert res_v2.error_code == "cbe_not_returned"
+    assert res_v2.suggest_receipt_link is False
+    from bot.formatters import format_result
+    from connectors.registry import build_default_registry
+
+    rendered_am = format_result("am", res_v2, build_default_registry())
+    assert "ከየኢትዮጵያ" not in rendered_am
+    assert "ከ<b>ኢትዮጵያ" in rendered_am
+    assert "እንዲልክልዎት" not in rendered_am
+    assert "ጊዜው ያለፈበት" in rendered_am
+
 
 @pytest.mark.asyncio
 async def test_cbe_explicit_404_is_not_found():

@@ -26,6 +26,7 @@
   "err_reason_rate_limited": "ብዙ ጥያቄዎች ተልከዋል — ትንሽ ይጠብቁ",
   "err_reason_http_5xx": "የባንኩ ሰርቨር ላይ ጊዜያዊ ችግር አለ ({code})",
   "err_reason_cbe_not_returned": "CBE ይህን መረጃ አልመለሰም — ከCBE መተግበሪያው ሊንኩን ይላኩ",
+  "err_reason_cbe_link_not_returned": "CBE ለዚህ ደረሰኝ መረጃ አልመለሰም (ጊዜው ያለፈበት ወይም የCBE ሰርቨር ጊዜያዊ ችግር ሊሆን ይችላል)",
   "err_reason_http_other": "ያልተጠበቀ ምላሽ ({code})",
   "err_reason_unknown": "የግንኙነት ችግር",
   "cbe_ask_customer_link": "💡 ደንበኛው ከCBE መተግበሪያው የደረሰኝ ሊንኩን እንዲልክልዎት ይጠይቁ።",
