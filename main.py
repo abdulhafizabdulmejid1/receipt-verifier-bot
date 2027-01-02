@@ -10,7 +10,9 @@ import threading
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.types import ErrorEvent
 
 from bot.handlers import admin, history, settings as settings_handler, start, verify
 from connectors.registry import build_default_registry
@@ -113,6 +115,22 @@ def build_dispatcher(
     dp.include_router(history.router)
     dp.include_router(settings_handler.router)
     dp.include_router(verify.router)
+
+    @dp.errors()
+    async def on_error(event: ErrorEvent) -> bool:
+        exc = event.exception
+        if isinstance(exc, TelegramNetworkError):
+            logging.getLogger(__name__).warning("Temporary Telegram network error: %s", exc)
+            return True
+        if isinstance(exc, TelegramBadRequest) and any(
+            msg in str(exc).lower()
+            for msg in ("message is not modified", "query is too old", "message to edit not found")
+        ):
+            logging.getLogger(__name__).debug("Ignored harmless TelegramBadRequest: %s", exc)
+            return True
+        logging.getLogger(__name__).exception("Unhandled bot error", exc_info=exc)
+        return True
+
     return dp
 
 
@@ -170,7 +188,8 @@ async def main() -> None:
     dp = build_dispatcher(db=db, settings=settings, bot=bot)
 
     logger.info(
-        "Starting Receipt Verifier Bot (default_lang=%s, admins=%d, cheki_fallback=%s, ai_support=%s)",
+        "Starting Receipt Verifier Bot (banks=%d, default_lang=%s, admins=%d, cheki_fallback=%s, ai_support=%s)",
+        len(dp.workflow_data["registry"].ids()),
         settings.default_language,
         len(settings.admin_ids),
         settings.cheki_fallback_enabled,
