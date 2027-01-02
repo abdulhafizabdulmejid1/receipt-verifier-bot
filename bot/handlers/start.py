@@ -69,10 +69,7 @@ async def cb_help(
     ai_support.clear_history(user.user_id)
     await state.set_state(SupportFlow.chatting)
     prompt_key = "support_intro_ai" if ai_support.enabled else "support_intro_no_ai"
-    await callback.message.edit_text(
-        t(user.language, prompt_key),
-        reply_markup=back_home_kb(user.language),
-    )
+    await callback.message.edit_text(t(user.language, prompt_key))
     await callback.answer()
 
 
@@ -173,6 +170,6 @@ async def msg_support_chat(
         reply_text = t(user.language, "support_failed")
 
     try:
-        await thinking.edit_text(reply_text, reply_markup=back_home_kb(user.language))
+        await thinking.edit_text(reply_text)
     except Exception:
-        await message.answer(reply_text, reply_markup=back_home_kb(user.language))
+        await message.answer(reply_text)

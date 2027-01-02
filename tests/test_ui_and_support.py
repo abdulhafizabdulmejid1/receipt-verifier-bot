@@ -157,6 +157,7 @@ async def test_support_button_shows_friendly_greeting_without_bank_list():
         state = SimpleNamespace(set_state=AsyncMock())
         await cb_help(cb, state, db, ai, Settings())
         sent_text = msg.edit_text.call_args.args[0]
+        assert "reply_markup" not in msg.edit_text.call_args.kwargs
         assert "🔵" not in sent_text
         assert "CBE" not in sent_text
         assert "😊" in sent_text
